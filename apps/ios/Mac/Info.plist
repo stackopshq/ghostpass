@@ -37,11 +37,17 @@
   <string>https://ghostsuite.cloud/ghostpass/appcast.xml</string>
 
   <!-- La clé publique EdDSA qui authentifie l'appcast. Sa moitié privée vit dans OpenBao,
-       sous `kv/ghostpass/sparkle`, et jamais dans ce dépôt. Elle reste à produire : tant
-       qu'elle est vide, Sparkle refuse toute mise à jour, ce qui est la bonne panne —
-       l'inverse accepterait n'importe quelle archive. -->
+       sous `kv/ghostpass/sparkle`, et jamais dans ce dépôt ; elle est aussi dans le
+       trousseau de la machine qui signe, sous le compte `ghostpass`.
+
+       C'est **une paire propre à GhostPass**, et non celle de GhostCal : l'outil de
+       Sparkle propose d'en partager une entre toutes les applications d'une maison, ce
+       qui ferait d'une seule fuite le droit de pousser un binaire aux deux produits.
+
+       Elle ne remplace pas le certificat Developer ID : celui-ci dit qui a produit
+       l'application, celle-ci dit que ce flux-ci vient bien de nous. -->
   <key>SUPublicEDKey</key>
-  <string></string>
+  <string>6PYH71pPRv4ImryoeU+w0/4X7l5OfdLmX2bVaoGBneI=</string>
 
   <!-- Vérifier **et proposer**, jamais installer tout seul. Une application qui vend la
        confidentialité et qui remplace son propre binaire sans qu'on ait rien demandé
