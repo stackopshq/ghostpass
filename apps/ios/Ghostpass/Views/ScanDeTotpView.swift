@@ -1,3 +1,11 @@
+// L'appareil photo n'existe que sur le téléphone, et ce fichier avec lui.
+//
+// Un Mac a parfois une caméra, mais présenter un lecteur de QR code à quelqu'un qui a
+// l'écran du site **sous les yeux** serait lui faire lever son téléphone pour rien :
+// sur un Mac, l'URI `otpauth://` se colle. `ItemEditView` ne propose donc le lecteur que
+// là où il a un sens.
+#if canImport(UIKit)
+
 import AVFoundation
 import SwiftUI
 import UIKit
@@ -263,3 +271,5 @@ private final class ControleurDeCapture: UIViewController,
         onCharge?(charge)
     }
 }
+
+#endif

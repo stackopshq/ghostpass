@@ -53,28 +53,47 @@ extension Color {
     /// Une teinte fixe, en hexadécimal. Sert aux couleurs qui ne dépendent pas du thème :
     /// les pastilles d'initiale, dont la palette est partagée avec la web app.
     init(rgb: Int) {
-        self.init(UIColor(rgb: rgb, alpha: 1))
+        self.init(CouleurNative(rgb: rgb, alpha: 1))
     }
 
     private static func adaptative(sombre: Int, clair: Int) -> Color {
-        Color(
-            UIColor { traits in
-                UIColor(rgb: traits.userInterfaceStyle == .dark ? sombre : clair, alpha: 1)
-            })
+        adaptativeAlpha(sombre: (sombre, 1), clair: (clair, 1))
     }
 
+    /// La même couleur dans les deux thèmes, résolue par le système au moment de peindre.
+    ///
+    /// Les deux plateformes savent le faire, et aucune des deux ne le dit pareil : iOS
+    /// donne les `traits` de l'environnement, macOS l'apparence effective de la vue. Le
+    /// reste du thème ignore cette différence — il demande une couleur, il en reçoit une.
     private static func adaptativeAlpha(
         sombre: (Int, CGFloat), clair: (Int, CGFloat)
     ) -> Color {
-        Color(
-            UIColor { traits in
-                let (rgb, alpha) = traits.userInterfaceStyle == .dark ? sombre : clair
-                return UIColor(rgb: rgb, alpha: alpha)
-            })
+        #if canImport(UIKit)
+            return Color(
+                CouleurNative { traits in
+                    let (rgb, alpha) = traits.userInterfaceStyle == .dark ? sombre : clair
+                    return CouleurNative(rgb: rgb, alpha: alpha)
+                })
+        #else
+            return Color(
+                CouleurNative(name: nil) { apparence in
+                    let nuit = apparence.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                    let (rgb, alpha) = nuit ? sombre : clair
+                    return CouleurNative(rgb: rgb, alpha: alpha)
+                })
+        #endif
     }
 }
 
-extension UIColor {
+/// La couleur du système, sous le nom qu'elle porte ici. `UIColor` et `NSColor` partagent
+/// le constructeur qui nous sert ; seule leur façon de suivre le thème diffère.
+#if canImport(UIKit)
+    typealias CouleurNative = UIColor
+#else
+    typealias CouleurNative = NSColor
+#endif
+
+extension CouleurNative {
     fileprivate convenience init(rgb: Int, alpha: CGFloat) {
         self.init(
             red: CGFloat((rgb >> 16) & 0xFF) / 255,

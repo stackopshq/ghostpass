@@ -158,6 +158,62 @@ targets:
           Face ID déverrouille votre coffre pour remplir vos identifiants.
         OTHER_LDFLAGS: -lc++
 
+  # L'application Mac : même code, autre plateforme.
+  #
+  # Elle vit dans ce projet-ci plutôt que dans le sien, parce qu'elle partage tout —
+  # modèle, services, vues et thème. Un second projet aurait demandé de choisir, pour
+  # chaque fichier, lequel des deux le possède.
+  #
+  # Elle se distribue hors App Store, signée Developer ID et notariée, et se met à jour
+  # par Sparkle, comme GhostCal.
+  GhostpassMac:
+    type: application
+    platform: macOS
+    # 15.0 et non 14.0 : `ASOneTimeCodeCredentialIdentity` — l'inscription des codes à
+    # usage unique auprès du système, que l'extension de remplissage publie — n'existe pas
+    # avant. Reculer à 14 demanderait de retirer cette fonction du Mac, alors qu'un Mac
+    # sous 14 ne reçoit plus de correctifs de sécurité.
+    deploymentTarget: "15.0"
+    sources:
+      # Ce qui se partage : le modèle, les services, le thème, les ressources. Pas les
+      # vues — `Ghostpass/Views` est l'interface d'un téléphone, faite de piles d'écrans
+      # et de feuilles modales. Une fenêtre de Mac veut trois colonnes, des menus et des
+      # raccourcis : c'est ce que contient `Mac/`.
+      - path: Ghostpass/Model
+      - path: Ghostpass/Services
+      - path: Ghostpass/Theme
+      - path: Ghostpass/Resources
+      - path: Ghostpass/Assets.xcassets
+      - path: Ghostpass/InfoPlist.xcstrings
+      - path: Ghostpass/PrivacyInfo.xcprivacy
+      - path: Generated
+      - path: Mac
+        excludes: ["Info.plist", "GhostpassMac.entitlements"]
+    dependencies:
+      - framework: GhostpassCrypto.xcframework
+        embed: false
+    settings:
+      base:
+        # Le même identifiant que l'application iOS : c'est le même produit, et
+        # l'identifiant est déclaré « universel » chez Apple. Un identifiant distinct
+        # aurait demandé un second App ID, un second profil, et deux fiches à tenir.
+        PRODUCT_BUNDLE_IDENTIFIER: ch.stackops.ghostpass
+        CODE_SIGN_ENTITLEMENTS: Mac/GhostpassMac.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Mac/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: GhostPass
+        # La notarisation l'exige, et Gatekeeper refuse l'application sans lui.
+        ENABLE_HARDENED_RUNTIME: YES
+        # Le texte que macOS affiche en demandant Touch ID. Sans lui, la demande est
+        # refusée par le système avant d'atteindre l'utilisateur.
+        INFOPLIST_KEY_NSFaceIDUsageDescription: >-
+          Touch ID déverrouille votre coffre sans ressaisir le mot de passe maître.
+        # Une application Mac n'a pas d'écran de lancement, mais elle a une mention de
+        # droits : elle paraît dans « À propos », que l'on n'écrit nulle part ailleurs.
+        INFOPLIST_KEY_NSHumanReadableCopyright: >-
+          © 2026 StackOps. Chiffré de bout en bout, sur votre appareil.
+
   # Tests de contrat : la couture JSON serveur ↔ cœur Rust ↔ types Swift.
   # Ni réseau ni interface — ils tournent en quelques secondes.
   GhostpassTests:
@@ -190,6 +246,10 @@ targets:
         TEST_TARGET_NAME: Ghostpass
 
 schemes:
+  GhostpassMac:
+    build:
+      targets:
+        GhostpassMac: all
   Ghostpass:
     build:
       targets:

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Comme celui d'iOS, ce fichier ne porte que ce que `GENERATE_INFOPLIST_FILE` ne sait pas
+  exprimer, plus les clés de Sparkle — qu'on pose ici parce qu'elles vont ensemble et
+  qu'une seule manquante suffit à casser la mise à jour sans le dire.
+-->
+<plist version="1.0">
+<dict>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>ch.stackops.ghostpass.otpauth</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>otpauth</string>
+      </array>
+    </dict>
+  </array>
+
+  <!-- Sparkle, et la clé sans laquelle aucune mise à jour ne s'installe.
+
+       L'application est sandboxée ; Sparkle doit alors passer par son
+       `Installer.xpc`, qui travaille hors de la sandbox pour remplacer un paquet dans
+       /Applications. Sans cette clé, Sparkle lance l'installateur directement, la
+       sandbox refuse, et l'utilisateur lit « An error occurred while launching the
+       installer. » — GhostCal a vécu cela, et la panne ne s'est vue qu'à la première
+       entrée d'appcast réellement publiée. Voir ghostcal, commit a421269. -->
+  <key>SUEnableInstallerLauncherService</key>
+  <true/>
+
+  <!-- Le flux des versions. Il est servi par le site, à côté de l'image disque. -->
+  <key>SUFeedURL</key>
+  <string>https://ghostsuite.cloud/ghostpass/appcast.xml</string>
+
+  <!-- La clé publique EdDSA qui authentifie l'appcast. Sa moitié privée vit dans OpenBao,
+       sous `kv/ghostpass/sparkle`, et jamais dans ce dépôt. Elle reste à produire : tant
+       qu'elle est vide, Sparkle refuse toute mise à jour, ce qui est la bonne panne —
+       l'inverse accepterait n'importe quelle archive. -->
+  <key>SUPublicEDKey</key>
+  <string></string>
+</dict>
+</plist>

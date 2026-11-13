@@ -1,0 +1,51 @@
+import SwiftUI
+
+/// Les menus, et les raccourcis qui vont avec.
+///
+/// C'est ce qui sépare une application Mac d'une application de téléphone posée dans une
+/// fenêtre : les commandes s'apprennent en ouvrant un menu, et se répètent au clavier.
+/// Rien ici n'est une nouveauté fonctionnelle — ce sont les gestes qui existent déjà,
+/// rendus atteignables sans la souris.
+struct CommandesDuCoffre: Commands {
+    @ObservedObject var store: VaultStore
+
+    var body: some Commands {
+        // Remplace le « Nouvel élément » que le menu Fichier propose par défaut.
+        CommandGroup(replacing: .newItem) {
+            Button("Nouvel identifiant") { NotificationCenter.default.post(name: .nouvelElement, object: nil) }
+                .keyboardShortcut("n")
+                .disabled(!store.isUnlocked)
+        }
+
+        CommandMenu("Coffre") {
+            Button("Verrouiller") { store.lock() }
+                .keyboardShortcut("l")
+                .disabled(!store.isUnlocked)
+
+            Button("Actualiser") { Task { await store.refresh() } }
+                .keyboardShortcut("r")
+                .disabled(!store.isUnlocked)
+
+            Divider()
+
+            Button("Générateur de mot de passe…") {
+                NotificationCenter.default.post(name: .generateur, object: nil)
+            }
+            .keyboardShortcut("g")
+            .disabled(!store.isUnlocked)
+
+            Divider()
+
+            Button("Se déconnecter") { Task { await store.signOut() } }
+                .disabled(!store.isUnlocked)
+        }
+    }
+}
+
+/// Les commandes de menu parlent aux fenêtres par notification plutôt que par un état
+/// partagé : une commande vaut pour la fenêtre de devant, et il peut y en avoir
+/// plusieurs. Un `@State` dans l'application n'aurait pas su laquelle viser.
+extension Notification.Name {
+    static let nouvelElement = Notification.Name("ch.stackops.ghostpass.nouvelElement")
+    static let generateur = Notification.Name("ch.stackops.ghostpass.generateur")
+}

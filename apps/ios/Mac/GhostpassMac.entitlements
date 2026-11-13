@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- L'application Mac est **sandboxée**, comme GhostCal. Une faille dans un
+	     gestionnaire de mots de passe ne doit pas donner la main sur le reste de la
+	     machine : le produit promet de contenir ce qu'il garde.
+
+	     Tout ce qui suit est la conséquence de cette ligne. En sandbox, ce qui n'est pas
+	     déclaré n'échoue pas bruyamment — la fonction cesse simplement de marcher. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+
+	<!-- Sans ceci, l'application ne joint plus son serveur. Client seulement : elle
+	     n'écoute rien. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+
+	<!-- L'import et l'export CSV passent par le sélecteur du système, qui n'ouvre à
+	     l'application que le fichier désigné — et rien d'autre du disque. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+
+	<!-- Le groupe de trousseau partagé, décidé dans docs/adr/0001 : l'extension lit le
+	     mot de passe maître rangé par l'application, sous la même protection. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)ch.stackops.ghostpass</string>
+	</array>
+
+	<!-- Le conteneur partagé, coffre chiffré et blobs d'ouverture. **Sa forme n'est pas
+	     celle d'iOS** : macOS exige le préfixe d'équipe là où iOS veut `group.…`, et une
+	     extension qui cherche au mauvais endroit ne dit rien, elle n'affiche aucun
+	     identifiant. Le profil Developer ID accorde bien les deux formes — vérifié le
+	     13 novembre 2026 sur un profil d'essai. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(TeamIdentifierPrefix)ch.stackops.ghostpass.coffre</string>
+	</array>
+
+	<!-- Inscrire GhostPass auprès de macOS comme fournisseur d'identifiants. Accordée hors
+	     App Store : lu dans un profil Developer ID, où elle vaut `true` sans qu'aucune
+	     clé de sandbox ne soit imposée par le provisionnement. -->
+	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
+	<true/>
+</dict>
+</plist>
