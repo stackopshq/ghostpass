@@ -30,10 +30,19 @@ struct BarreLaterale: View {
                 }
             }
 
-            if !store.folderPaths.isEmpty {
-                Section("Dossiers") {
+            // La section paraît même vide, et le dit. Cachée, elle laissait la question
+            // ouverte : ce coffre n'a-t-il aucun dossier, ou l'application ne sait-elle
+            // pas les afficher ? Sur un Mac, la barre latérale est la carte du coffre ;
+            // une carte qui omet ce qui manque ne se lit pas.
+            Section("Dossiers") {
+                if store.folderPaths.isEmpty {
+                    Label("Aucun dossier", systemImage: "folder")
+                        .foregroundStyle(Color.gpMuted)
+                        .selectionDisabled()
+                } else {
                     ForEach(store.folderPaths, id: \.self) { chemin in
                         Label(chemin, systemImage: "folder")
+                            .badge(store.entries.filter { $0.item.folder == chemin }.count)
                             .tag(RayonDuCoffre.dossier(chemin))
                     }
                 }

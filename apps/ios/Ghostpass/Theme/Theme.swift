@@ -50,6 +50,15 @@ extension Color {
     static let gpDanger = adaptative(sombre: 0xFF5555, clair: 0xD11F45)
     static let gpSuccess = adaptative(sombre: 0x50FA7B, clair: 0x15803D)
 
+    /// Les deux degrés entre « rien à signaler » et « danger ».
+    ///
+    /// Quatre couleurs de feu plutôt que deux : un coffre n'a pas deux états mais une
+    /// pente, et « à surveiller » n'est pas « à corriger tout de suite ». Elles ne servent
+    /// qu'à ça — ni accent, ni décor — pour que l'orange veuille dire la même chose
+    /// partout où il paraît.
+    static let gpWarning = adaptative(sombre: 0xFFB86C, clair: 0xB45309)
+    static let gpCaution = adaptative(sombre: 0xF1FA8C, clair: 0xA16207)
+
     /// Une teinte fixe, en hexadécimal. Sert aux couleurs qui ne dépendent pas du thème :
     /// les pastilles d'initiale, dont la palette est partagée avec la web app.
     init(rgb: Int) {

@@ -10,11 +10,27 @@ struct ListeDesIdentifiants: View {
     let rayon: RayonDuCoffre
     let recherche: String
     @Binding var choisi: VaultEntry.ID?
+    /// Ce que le menu contextuel déclenche. La liste ne modifie ni ne supprime
+    /// elle-même : elle désigne la ligne, la fenêtre tient la feuille et l'alerte — une
+    /// seule, partagée avec la fiche de droite, plutôt qu'une par colonne.
+    var modifier: (VaultEntry) -> Void
+    var supprimer: (VaultEntry) -> Void
 
     var body: some View {
         List(visibles, selection: $choisi) { entree in
             LigneDIdentifiant(entree: entree)
                 .tag(entree.id)
+                .contextMenu {
+                    Button("Modifier") { modifier(entree) }
+                        .disabled(lectureSeule(entree))
+                    Button("Copier le mot de passe") {
+                        Clipboard.copy(entree.login?.password ?? "")
+                    }
+                    .disabled(entree.login?.password.isEmpty ?? true)
+                    Divider()
+                    Button("Supprimer", role: .destructive) { supprimer(entree) }
+                        .disabled(lectureSeule(entree))
+                }
         }
         .overlay {
             if visibles.isEmpty {
@@ -30,6 +46,12 @@ struct ListeDesIdentifiants: View {
             }
         }
         .navigationTitle(titre)
+    }
+
+    /// Un élément d'équipe qu'on ne peut pas écrire, ou qu'on n'a pas su ouvrir, ne se
+    /// modifie ni ne se supprime : l'enregistrer écraserait un contenu jamais lu.
+    private func lectureSeule(_ entree: VaultEntry) -> Bool {
+        !entree.lisible || (entree.origine.appartenance.map { !$0.peutEcrire } ?? false)
     }
 
     private var titre: String {

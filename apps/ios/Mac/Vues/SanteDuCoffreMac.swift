@@ -19,8 +19,11 @@ struct SanteDuCoffreMac: View {
         List(selection: $choisi) {
             if bilan.estSain {
                 Section {
-                    Label("Rien à revoir", systemImage: "checkmark.seal")
-                        .foregroundStyle(Color.gpSuccess)
+                    Label {
+                        Text("Rien à revoir").foregroundStyle(Color.gpInk)
+                    } icon: {
+                        Voyant(couleur: Color.gpSuccess)
+                    }
                 }
             }
 
@@ -28,22 +31,24 @@ struct SanteDuCoffreMac: View {
                 titre: "Mots de passe faibles",
                 note: "Trop courts, ou faits d'une seule sorte de caractères.",
                 entrees: bilan.faibles,
-                icone: "exclamationmark.triangle",
-                teinte: Color.gpDanger)
+                // Le voyant de chaque ligne porte la force de **son** mot de passe :
+                // rouge pour « très faible », orange pour « faible ». Une section entière
+                // d'une seule couleur ne dit pas par où commencer.
+                teinte: { entree in
+                    PasswordHealth.force(entree.login?.password ?? "").couleur
+                })
 
             section(
                 titre: "Mots de passe réutilisés",
                 note: "Le même mot de passe ouvre plusieurs comptes : une fuite les ouvre tous.",
                 entrees: bilan.reutilises,
-                icone: "doc.on.doc",
-                teinte: Color.gpDanger)
+                teinte: { _ in Color.gpWarning })
 
             section(
                 titre: "Sans code à usage unique",
                 note: "Un second facteur protège même quand le mot de passe a fuité.",
                 entrees: bilan.sansCode,
-                icone: "number",
-                teinte: Color.gpMuted)
+                teinte: { _ in Color.gpCaution })
         }
         .navigationTitle("Santé du coffre")
     }
@@ -52,8 +57,7 @@ struct SanteDuCoffreMac: View {
         titre: LocalizedStringKey,
         note: LocalizedStringKey,
         entrees: [VaultEntry],
-        icone: String,
-        teinte: Color
+        teinte: @escaping (VaultEntry) -> Color
     ) -> some View {
         if !entrees.isEmpty {
             Section {
@@ -68,7 +72,7 @@ struct SanteDuCoffreMac: View {
                             }
                         }
                     } icon: {
-                        Image(systemName: icone).foregroundStyle(teinte)
+                        Voyant(couleur: teinte(entree))
                     }
                     .tag(entree.id)
                 }
@@ -78,5 +82,28 @@ struct SanteDuCoffreMac: View {
                 Text(note).font(.caption).foregroundStyle(Color.gpMuted)
             }
         }
+    }
+}
+
+/// Un voyant : un point de couleur, et rien d'autre.
+///
+/// Il remplace les symboles que portaient ces lignes — un triangle, deux feuilles, un
+/// dièse. Un symbole doit s'apprendre avant de vouloir dire quelque chose, et celui des
+/// réutilisés se lisait « fichier » plutôt que « danger ». Une couleur de feu se lit sans
+/// légende, et le texte de la ligne dit déjà de quoi il s'agit.
+///
+/// Le halo n'est pas un ornement : il distingue le voyant d'une puce de liste, et c'est
+/// aussi ce qui le garde visible pour un œil qui distingue mal le rouge du vert — la
+/// taille et la position le désignent avant la teinte.
+private struct Voyant: View {
+    let couleur: Color
+
+    var body: some View {
+        Circle()
+            .fill(couleur)
+            .frame(width: 10, height: 10)
+            .shadow(color: couleur.opacity(0.55), radius: 4)
+            .frame(width: 16, alignment: .center)
+            .accessibilityHidden(true)
     }
 }

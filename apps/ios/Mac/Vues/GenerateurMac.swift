@@ -12,24 +12,34 @@ struct GenerateurMac: View {
     @State private var copie = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            resultat
-            reglages
-            Spacer(minLength: 0)
+        // Une colonne de lecture, centrée dans la grande fenêtre. Étirer un curseur et
+        // quatre interrupteurs sur 1 200 points n'ajoute rien : le regard traverse
+        // l'écran entre l'intitulé et sa commande.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                resultat
+                reglages
+            }
+            .frame(maxWidth: 460, alignment: .leading)
+            .padding(28)
+            .frame(maxWidth: .infinity)
         }
-        .padding(20)
+        .scrollBounceBehavior(.basedOnSize)
         .navigationTitle("Générateur")
         .onChange(of: options) { _, _ in regenerer() }
     }
 
     private var resultat: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // Une hauteur fixe : sans elle, la boîte grandit d'une ligne au gré de la
+            // longueur et tout ce qui est dessous saute à chaque régénération.
             Text(verbatim: propose)
-                .font(.system(.title3, design: .monospaced, weight: .medium))
+                .font(.system(.body, design: .monospaced, weight: .medium))
                 .foregroundStyle(Color.gpInk)
                 .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(14)
+                .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
                 .background(Color.gpSurface2, in: RoundedRectangle(cornerRadius: GP.radius))
 
             HStack(spacing: 10) {
@@ -68,25 +78,48 @@ struct GenerateurMac: View {
     }
 
     private var reglages: some View {
-        Form {
+        VStack(alignment: .leading, spacing: 14) {
             // Un curseur plutôt qu'un champ : la longueur est un réglage qu'on essaie,
             // et le résultat se recalcule à mesure qu'on le déplace.
-            VStack(alignment: .leading) {
-                Text("Longueur — \(options.length) caractères")
-                    .font(.caption)
+            HStack {
+                Text("Longueur").foregroundStyle(Color.gpInk)
+                Spacer()
+                Text(verbatim: "\(options.length)")
+                    .font(.system(.body, design: .monospaced))
                     .foregroundStyle(Color.gpMuted)
-                Slider(
-                    value: Binding(
-                        get: { Double(options.length) },
-                        set: { options.length = Int($0) }
-                    ), in: 8...64, step: 1)
+                    .monospacedDigit()
             }
-            Toggle("Minuscules  a-z", isOn: $options.lowercase)
-            Toggle("Majuscules  A-Z", isOn: $options.uppercase)
-            Toggle("Chiffres  0-9", isOn: $options.digits)
-            Toggle("Symboles  !@#$…", isOn: $options.symbols)
+            Slider(
+                value: Binding(
+                    get: { Double(options.length) },
+                    set: { options.length = Int($0) }
+                ), in: 8...64, step: 1)
+
+            Divider().overlay(Color.gpBorder)
+
+            bascule("Minuscules", exemple: "a-z", actif: $options.lowercase)
+            bascule("Majuscules", exemple: "A-Z", actif: $options.uppercase)
+            bascule("Chiffres", exemple: "0-9", actif: $options.digits)
+            bascule("Symboles", exemple: "!@#$…", actif: $options.symbols)
         }
-        .formStyle(.grouped)
+        .glassCard()
+    }
+
+    /// Un interrupteur du système, à la taille du système — pas une ligne de formulaire
+    /// de soixante-quinze points de haut, qui est ce que `Form` rendait ici.
+    private func bascule(
+        _ titre: LocalizedStringKey, exemple: String, actif: Binding<Bool>
+    ) -> some View {
+        Toggle(isOn: actif) {
+            HStack(spacing: 8) {
+                Text(titre).foregroundStyle(Color.gpInk)
+                Text(verbatim: exemple)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundStyle(Color.gpMuted)
+            }
+        }
+        .toggleStyle(.switch)
+        .controlSize(.small)
     }
 
     private func regenerer() {

@@ -8,6 +8,8 @@ import SwiftUI
 struct DetailDeLIdentifiant: View {
     @EnvironmentObject private var store: VaultStore
     let entree: VaultEntry
+    var modifier: () -> Void
+    var supprimer: () -> Void
 
     @State private var devoile = false
 
@@ -21,6 +23,17 @@ struct DetailDeLIdentifiant: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 entete
+                if case .card(let carte) = entree.item.data {
+                    champsDeLaCarte(carte)
+                }
+                if case .secureNote(let note) = entree.item.data, !note.content.isEmpty {
+                    champ(titre: "Contenu") {
+                        Text(verbatim: note.content)
+                            .foregroundStyle(Color.gpInk)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
                 if let login = entree.login {
                     identifiants(login)
                     if let config = login.totp.flatMap(Totp.parse) {
@@ -54,6 +67,20 @@ struct DetailDeLIdentifiant: View {
                 }
                 .disabled(lectureSeule)
                 .help("Mettre en favori")
+            }
+            ToolbarItem {
+                Button(action: modifier) {
+                    Label("Modifier", systemImage: "pencil")
+                }
+                .disabled(lectureSeule)
+                .help("Modifier cet élément")
+            }
+            ToolbarItem {
+                Button(action: supprimer) {
+                    Label("Supprimer", systemImage: "trash")
+                }
+                .disabled(lectureSeule)
+                .help("Mettre cet élément à la corbeille")
             }
         }
     }
@@ -132,6 +159,43 @@ struct DetailDeLIdentifiant: View {
                 }
             }
         }
+    }
+
+    /// Une carte bancaire. Le numéro et le cryptogramme se masquent comme un mot de
+    /// passe : une fiche ouverte dans une salle de réunion n'a pas à les montrer, et le
+    /// bouton « Copier » sert de toute façon plus souvent que la lecture.
+    private func champsDeLaCarte(_ carte: Card) -> some View {
+        champ(titre: "Carte") {
+            ligne(intitule: "Titulaire", valeur: carte.cardholder, copiable: carte.cardholder)
+            Divider().overlay(Color.gpBorder)
+            ligne(
+                intitule: "Numéro",
+                valeur: devoile ? carte.number : masque(carte.number),
+                copiable: carte.number,
+                monospace: true
+            ) {
+                Button(devoile ? "Masquer" : "Afficher") { devoile.toggle() }
+                    .buttonStyle(.link)
+            }
+            Divider().overlay(Color.gpBorder)
+            ligne(
+                intitule: "Expiration",
+                valeur: "\(carte.expMonth)/\(carte.expYear)",
+                copiable: "\(carte.expMonth)/\(carte.expYear)")
+            Divider().overlay(Color.gpBorder)
+            ligne(
+                intitule: "Cryptogramme",
+                valeur: devoile ? carte.code : String(repeating: "•", count: carte.code.count),
+                copiable: carte.code,
+                monospace: devoile)
+        }
+    }
+
+    /// Les quatre derniers chiffres, le reste en points : c'est ce qui permet de
+    /// reconnaître sa carte sans l'exposer.
+    private func masque(_ numero: String) -> String {
+        guard numero.count > 4 else { return String(repeating: "•", count: numero.count) }
+        return String(repeating: "•", count: numero.count - 4) + numero.suffix(4)
     }
 
     // ─── Les briques ──────────────────────────────────────────────────────────

@@ -13,6 +13,8 @@ struct FenetreDuCoffre: View {
     @State private var rayon: RayonDuCoffre = .tout
     @State private var choisi: VaultEntry.ID?
     @State private var recherche = ""
+    @State private var edition: CibleDEdition?
+    @State private var aSupprimer: VaultEntry?
 
     var body: some View {
         Group {
@@ -33,24 +35,35 @@ struct FenetreDuCoffre: View {
             BarreLaterale(rayon: $rayon)
                 .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 320)
         } content: {
-            // Les outils prennent la place de la liste plutôt qu'une fenêtre à eux : le
-            // générateur se lit d'un coup d'œil, et la santé du coffre **est** une liste
-            // — on y choisit un mot de passe faible et sa fiche s'ouvre à droite, ce qui
-            // est exactement le geste qu'on veut encourager.
+            // La santé du coffre prend la place de la liste parce qu'elle **est** une
+            // liste : on y choisit un mot de passe faible et sa fiche s'ouvre à droite,
+            // ce qui est exactement le geste qu'on veut encourager.
             switch rayon {
-            case .generateur:
-                GenerateurMac()
-                    .navigationSplitViewColumnWidth(min: 300, ideal: 360)
             case .sante:
                 SanteDuCoffreMac(choisi: $choisi)
                     .navigationSplitViewColumnWidth(min: 300, ideal: 380)
             default:
-                ListeDesIdentifiants(rayon: rayon, recherche: recherche, choisi: $choisi)
-                    .navigationSplitViewColumnWidth(min: 260, ideal: 320)
+                // Le générateur ne vide pas la colonne : le coffre reste sous les yeux
+                // pendant qu'on fabrique un mot de passe, comme dans Bitwarden.
+                ListeDesIdentifiants(
+                    rayon: rayon == .generateur ? .tout : rayon,
+                    recherche: recherche, choisi: $choisi,
+                    modifier: { edition = .existant($0) },
+                    supprimer: { aSupprimer = $0 }
+                )
+                .navigationSplitViewColumnWidth(min: 260, ideal: 320)
             }
         } detail: {
-            if let entree = store.entries.first(where: { $0.id == choisi }) {
-                DetailDeLIdentifiant(entree: entree)
+            // Un outil occupe la grande colonne, pas l'étroite : c'est la seule qui ait
+            // la largeur de ses commandes. Posé dans celle du milieu, le générateur
+            // rendait un formulaire de téléphone dans une colonne de 300 points.
+            if rayon == .generateur {
+                GenerateurMac()
+            } else if let entree = store.entries.first(where: { $0.id == choisi }) {
+                DetailDeLIdentifiant(
+                    entree: entree,
+                    modifier: { edition = .existant(entree) },
+                    supprimer: { aSupprimer = entree })
             } else {
                 // Ni une erreur ni un écran vide : ce que l'on voit avant d'avoir choisi.
                 ContentUnavailableView {
@@ -61,12 +74,76 @@ struct FenetreDuCoffre: View {
                 .foregroundStyle(Color.gpMuted)
             }
         }
+        .toolbar {
+            ToolbarItem {
+                Button {
+                    edition = .nouveau(sorteDuRayon)
+                } label: {
+                    Label("Nouvel élément", systemImage: "plus")
+                }
+                .keyboardShortcut("n")
+                .help("Nouvel élément (⌘N)")
+            }
+        }
+        // Une feuille plutôt qu'une fenêtre : on modifie l'élément qu'on regarde, et la
+        // liste doit rester visible derrière pour qu'on sache lequel.
+        .sheet(item: $edition) { cible in
+            EditeurDElement(cible: cible)
+                .environmentObject(store)
+        }
+        // Supprimer ne se confirme pas par habitude : ici le contenu est chiffré et la
+        // corbeille du serveur est la seule copie restante. Dire laquelle part évite de
+        // confirmer la mauvaise ligne.
+        .alert(item: $aSupprimer) { entree in
+            Alert(
+                title: Text("Supprimer « \(entree.item.name) » ?"),
+                message: Text("L'élément part à la corbeille ; il pourra en être sorti."),
+                primaryButton: .destructive(Text("Supprimer")) {
+                    Task {
+                        await store.delete(entree)
+                        if choisi == entree.id { choisi = nil }
+                    }
+                },
+                secondaryButton: .cancel(Text("Annuler")))
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .nouvelElement)) { _ in
+            edition = .nouveau(sorteDuRayon)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .generateur)) { _ in
+            rayon = .generateur
+        }
         // La recherche appartient à la barre de la fenêtre sur un Mac, pas à un champ
         // posé en haut de la liste.
         .searchable(text: $recherche, placement: .sidebar, prompt: "Rechercher")
         .task { await store.refresh() }
     }
+
+    /// Le type que propose « Nouvel élément », déduit de ce qu'on regarde : dans
+    /// « Cartes », on veut une carte. Ailleurs, un identifiant — c'est ce qu'on crée
+    /// neuf fois sur dix.
+    private var sorteDuRayon: SorteDElement {
+        if case .sorte(let sorte) = rayon { return sorte }
+        return .connexion
+    }
 }
+
+/// Ce que la feuille d'édition a devant elle.
+///
+/// `Identifiable` parce que `sheet(item:)` l'exige, et son identité porte la sorte : en
+/// passant de « Nouvelle carte » à « Nouvelle note » sans fermer la feuille, SwiftUI doit
+/// la reconstruire plutôt que garder le formulaire précédent.
+enum CibleDEdition: Identifiable {
+    case nouveau(SorteDElement)
+    case existant(VaultEntry)
+
+    var id: String {
+        switch self {
+        case .nouveau(let sorte): return "nouveau:" + sorte.rawValue
+        case .existant(let entree): return entree.id
+        }
+    }
+}
+
 
 /// Ce que la barre latérale permet de regarder.
 ///
