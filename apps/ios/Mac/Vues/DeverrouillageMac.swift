@@ -1,12 +1,20 @@
 import SwiftUI
 
-/// L'entrée : une carte posée au milieu de la fenêtre, pas un écran plein.
+/// Entrer dans GhostPass — **le même écran que la connexion de GhostCal**, à la marque de
+/// GhostPass.
 ///
-/// Une fenêtre de Mac n'a pas à être remplie. Le formulaire garde sa largeur de lecture
-/// et se centre ; agrandir la fenêtre n'étire pas les champs sur 1 200 points, ce qui
-/// obligerait l'œil à traverser l'écran entre l'intitulé et sa valeur.
+/// Il se copie structure par structure : le fond de la suite avec son halo, l'enseigne sur
+/// plaque, le titre, le sous-titre, puis une carte de verre portant les champs et les
+/// actions. Les deux applications sont sœurs ; un écran d'entrée qui diverge fait douter
+/// qu'elles viennent du même endroit, ce qu'un coffre chiffré ne peut pas se permettre.
+///
+/// Ce qui change du téléphone n'est pas la forme mais la place : la colonne garde sa
+/// largeur de lecture et se centre dans la fenêtre. L'agrandir n'étire pas les champs sur
+/// 1 200 points, ce qui obligerait l'œil à traverser l'écran entre un intitulé et sa
+/// valeur.
 struct DeverrouillageMac: View {
     @EnvironmentObject private var store: VaultStore
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var serveur = ""
     @State private var courriel = ""
@@ -20,30 +28,22 @@ struct DeverrouillageMac: View {
     /// Le coffre s'ouvre-t-il d'un simple mot de passe, ou faut-il tout redonner ?
     private var reouverture: Bool { sessionEnregistree && !premiereFois }
 
-    // Trois libellés nommés plutôt que trois ternaires dans la vue. Le vérificateur de
-    // types renonçait sur la carte entière — « failed to produce diagnostic for
-    // expression » —, et un ternaire entre deux littéraux lus comme des
-    // `LocalizedStringKey` est ce qui lui coûte le plus cher.
-    private var sousTitre: LocalizedStringKey {
-        reouverture ? "Coffre enregistré sur ce Mac" : "Coffre chiffré de bout en bout"
-    }
-
-    private var intituleDeLAction: LocalizedStringKey {
-        reouverture ? "Déverrouiller" : "Se connecter"
-    }
-
-    private var intituleDeLaBascule: LocalizedStringKey {
-        sessionEnregistree ? "Utiliser un autre compte" : "Revenir au compte enregistré"
-    }
-
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            carte
-            Spacer(minLength: 0)
+        ZStack {
+            GhostBackground()
+
+            ScrollView {
+                VStack(spacing: 24) {
+                    enseigne
+                    carte
+                }
+                .frame(maxWidth: 420)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 40)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.gpBase)
         .onAppear {
             serveur = store.savedServer
             courriel = store.savedEmail
@@ -51,32 +51,74 @@ struct DeverrouillageMac: View {
         }
     }
 
+    // ─── L'enseigne ───────────────────────────────────────────────────────────
+
+    private var enseigne: some View {
+        VStack(spacing: 10) {
+            // La marque est sur fond transparent : posée à même l'écran, elle flotterait.
+            // Une plaque franchement noire ou franchement blanche la détache — pas une
+            // surface du thème, qui la ferait se fondre à nouveau.
+            Image("LogoMark")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 64, height: 64)
+                .padding(14)
+                .background(
+                    colorScheme == .dark ? Color.black : Color.white,
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        .strokeBorder(Color.gpBorder, lineWidth: 1)
+                )
+                // La marque rayonne : c'est le seul néon de cet écran, et c'est ce qui
+                // rattache GhostPass au reste de la suite.
+                .neon()
+
+            Text(verbatim: "GhostPass")
+                .font(.system(.title, design: .rounded, weight: .bold))
+                .foregroundStyle(Color.gpInk)
+
+            // Deux `Text` plutôt qu'un ternaire : les deux branches sont des clefs de
+            // traduction, et un ternaire les ramènerait à de simples chaînes.
+            Group {
+                if reouverture {
+                    Text("Coffre enregistré sur ce Mac")
+                } else {
+                    Text("Coffre chiffré de bout en bout")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(Color.gpMuted)
+        }
+    }
+
+    // ─── La carte ─────────────────────────────────────────────────────────────
+
     private var carte: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            entete
+        VStack(alignment: .leading, spacing: 18) {
             identite
             champSecret("Mot de passe maître", texte: $motDePasse)
             secondFacteurSiDemande
             erreurSiPresente
-            actions
-            biometrieSiDisponible
+            action
+            autresChemins
         }
-        .padding(28)
-        // La largeur de lecture : assez pour une adresse de serveur, pas plus.
-        .frame(width: 420)
-        .background(Color.gpSurface2, in: RoundedRectangle(cornerRadius: GP.radiusCard))
-        .overlay(
-            RoundedRectangle(cornerRadius: GP.radiusCard).stroke(Color.gpBorder, lineWidth: 1))
+        .glassCard()
     }
 
     @ViewBuilder private var identite: some View {
-
-        if !reouverture {
+        if reouverture {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Compte")
+                    .font(.caption)
+                    .foregroundStyle(Color.gpMuted)
+                    .textCase(.uppercase)
+                Text(verbatim: store.savedEmail).foregroundStyle(Color.gpInk)
+            }
+        } else {
             champ("Serveur", texte: $serveur, indice: "https://pass.ghostsuite.cloud")
             champ("Adresse de courriel", texte: $courriel, indice: "vous@exemple.ch")
-        } else {
-            Text(verbatim: store.savedEmail)
-                .foregroundStyle(Color.gpMuted)
         }
     }
 
@@ -95,25 +137,23 @@ struct DeverrouillageMac: View {
         }
     }
 
-    private var actions: some View {
-        HStack {
-                if !premiereFois {
-                    Button(intituleDeLaBascule) {
-                        sessionEnregistree.toggle()
-                        store.errorMessage = nil
-                    }
-                    .buttonStyle(.link)
-                }
-                Spacer()
-            Button(intituleDeLAction) {
-                Task { await entrer() }
+    private var action: some View {
+        Button {
+            Task { await entrer() }
+        } label: {
+            // Deux libellés, pour la même raison que les deux sous-titres.
+            if reouverture {
+                Text("Déverrouiller")
+            } else {
+                Text("Se connecter")
             }
-            .keyboardShortcut(.defaultAction)
-            .disabled(motDePasse.isEmpty || store.isBusy)
         }
+        .buttonStyle(PrimaryButtonStyle())
+        .keyboardShortcut(.defaultAction)
+        .disabled(motDePasse.isEmpty || store.isBusy)
     }
 
-    @ViewBuilder private var biometrieSiDisponible: some View {
+    @ViewBuilder private var autresChemins: some View {
         if store.canUnlockWithBiometrics {
             Button {
                 Task { _ = await store.unlockWithBiometrics() }
@@ -122,36 +162,66 @@ struct DeverrouillageMac: View {
                     "Déverrouiller avec \(store.biometryLabel)",
                     systemImage: store.biometryIcon)
             }
+            .buttonStyle(SecondaryButtonStyle())
+        }
+
+        if !premiereFois {
+            Button {
+                sessionEnregistree.toggle()
+                store.errorMessage = nil
+            } label: {
+                if sessionEnregistree {
+                    Text("Utiliser un autre compte")
+                } else {
+                    Text("Revenir au compte enregistré")
+                }
+            }
             .buttonStyle(.link)
+            .foregroundStyle(Color.gpAccentText)
         }
     }
 
-    private var entete: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: "GhostPass")
-                .font(.title.weight(.semibold))
-                .foregroundStyle(Color.gpInk)
-            Text(sousTitre)
-                .font(.callout)
-                .foregroundStyle(Color.gpMuted)
-        }
-    }
+    // ─── Les champs ───────────────────────────────────────────────────────────
+    //
+    // `.plain` et non `.roundedBorder` : le champ du système porte sa propre bordure
+    // claire, qui jure avec le verre de la carte. Celui-ci reprend la surface et la
+    // bordure du thème, les mêmes que sur l'iPhone.
 
     private func champ(
         _ intitule: LocalizedStringKey, texte: Binding<String>, indice: String
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(intitule).font(.caption).foregroundStyle(Color.gpMuted)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(intitule)
+                .font(.caption)
+                .foregroundStyle(Color.gpMuted)
+                .textCase(.uppercase)
             TextField(indice, text: texte)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .padding(12)
+                .background(Color.gpSurface2, in: RoundedRectangle(cornerRadius: GP.radius))
+                .overlay(
+                    RoundedRectangle(cornerRadius: GP.radius)
+                        .strokeBorder(Color.gpBorder, lineWidth: 1))
+                .foregroundStyle(Color.gpInk)
         }
     }
 
-    private func champSecret(_ intitule: LocalizedStringKey, texte: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(intitule).font(.caption).foregroundStyle(Color.gpMuted)
+    private func champSecret(
+        _ intitule: LocalizedStringKey, texte: Binding<String>
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(intitule)
+                .font(.caption)
+                .foregroundStyle(Color.gpMuted)
+                .textCase(.uppercase)
             SecureField("", text: texte)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .padding(12)
+                .background(Color.gpSurface2, in: RoundedRectangle(cornerRadius: GP.radius))
+                .overlay(
+                    RoundedRectangle(cornerRadius: GP.radius)
+                        .strokeBorder(Color.gpBorder, lineWidth: 1))
+                .foregroundStyle(Color.gpInk)
         }
     }
 
