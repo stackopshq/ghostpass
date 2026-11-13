@@ -13,6 +13,16 @@ options:
   developmentLanguage: fr
   knownRegions: [fr, en, Base]
 
+# Les dépendances tierces. Une seule, et seulement pour le Mac : l'application iOS se
+# met à jour par l'App Store, qui n'a besoin de rien.
+packages:
+  # Épinglée à une version exacte, pas à une borne : le cadriciel qui remplace le binaire
+  # de l'application est le dernier endroit où l'on veut qu'une résolution de paquet
+  # décide seule de ce qui est embarqué. C'est la version qu'emploie GhostCal macOS.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.9.6
+
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -192,6 +202,7 @@ targets:
     dependencies:
       - framework: GhostpassCrypto.xcframework
         embed: false
+      - package: Sparkle
     settings:
       base:
         # Le même identifiant que l'application iOS : c'est le même produit, et

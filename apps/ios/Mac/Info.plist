@@ -42,5 +42,17 @@
        l'inverse accepterait n'importe quelle archive. -->
   <key>SUPublicEDKey</key>
   <string></string>
+
+  <!-- Vérifier **et proposer**, jamais installer tout seul. Une application qui vend la
+       confidentialité et qui remplace son propre binaire sans qu'on ait rien demandé
+       envoie un drôle de message, et plus personne ne sait quelle version tourne. Les
+       mêmes trois réglages que GhostCal. -->
+  <key>SUEnableAutomaticChecks</key>
+  <true/>
+  <key>SUAutomaticallyUpdate</key>
+  <false/>
+  <!-- Une fois par jour, pas à chaque ouverture : le flux ne bouge qu'aux versions. -->
+  <key>SUScheduledCheckInterval</key>
+  <integer>86400</integer>
 </dict>
 </plist>

@@ -43,5 +43,26 @@
 	     clé de sandbox ne soit imposée par le provisionnement. -->
 	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
 	<true/>
+
+	<!-- ─── Ce que Sparkle demande à une application en bac à sable ─── -->
+	<!--
+	     Une application sandboxée ne peut pas se remplacer elle-même : Sparkle passe par
+	     deux services XPC embarqués dans son cadriciel, et le bac à sable interdit de les
+	     joindre sans exception nommée. Les deux noms sont imposés par Sparkle — suffixes
+	     `-spks` (progression) et `-spki` (installation) sur l'identifiant du paquet.
+
+	     Sans ces deux lignes, la recherche fonctionne, le téléchargement aussi, et
+	     l'installation échoue à la fin — le pire ordre possible.
+
+	     Ce sont des `temporary-exception`, et le mot inquiète à raison : Apple les accepte
+	     pour une distribution Developer ID, pas pour l'App Store. Cette application-ci n'y
+	     va pas — c'est l'application iOS qui porte le même identifiant sur la boutique ;
+	     si le Mac devait l'y rejoindre, ces deux lignes et Sparkle partiraient ensemble.
+	-->
+	<key>com.apple.security.temporary-exception.mach-lookup.global-name</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spks</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER)-spki</string>
+	</array>
 </dict>
 </plist>

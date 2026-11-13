@@ -10,6 +10,13 @@ struct CommandesDuCoffre: Commands {
     @ObservedObject var store: VaultStore
 
     var body: some Commands {
+        // Dans le menu de l'application, sous « À propos » : la place que lui donnent
+        // toutes les applications macOS distribuées hors App Store.
+        CommandGroup(after: .appInfo) {
+            CommandeDeMiseAJour()
+            Divider()
+        }
+
         // Remplace le « Nouvel élément » que le menu Fichier propose par défaut.
         CommandGroup(replacing: .newItem) {
             Button("Nouvel identifiant") { NotificationCenter.default.post(name: .nouvelElement, object: nil) }
