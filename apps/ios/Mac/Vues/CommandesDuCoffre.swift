@@ -22,6 +22,21 @@ struct CommandesDuCoffre: Commands {
             Button("Nouvel identifiant") { NotificationCenter.default.post(name: .nouvelElement, object: nil) }
                 .keyboardShortcut("n")
                 .disabled(!store.isUnlocked)
+
+            Divider()
+
+            // Importer et exporter sont des commandes de fichier : c'est le menu où l'on
+            // va les chercher, et pas les réglages, où elles passeraient pour un
+            // interrupteur.
+            Button("Importer un coffre…") {
+                NotificationCenter.default.post(name: .importer, object: nil)
+            }
+            .disabled(!store.isUnlocked)
+
+            Button("Exporter le coffre…") {
+                NotificationCenter.default.post(name: .exporter, object: nil)
+            }
+            .disabled(!store.isUnlocked)
         }
 
         CommandMenu("Coffre") {
@@ -41,6 +56,17 @@ struct CommandesDuCoffre: Commands {
             .keyboardShortcut("g")
             .disabled(!store.isUnlocked)
 
+            Button("Partager un secret…") {
+                NotificationCenter.default.post(name: .partager, object: nil)
+            }
+            .keyboardShortcut("s", modifiers: [.command, .shift])
+            .disabled(!store.isUnlocked)
+
+            Button("Corbeille") {
+                NotificationCenter.default.post(name: .corbeille, object: nil)
+            }
+            .disabled(!store.isUnlocked)
+
             Divider()
 
             Button("Se déconnecter") { Task { await store.signOut() } }
@@ -55,4 +81,8 @@ struct CommandesDuCoffre: Commands {
 extension Notification.Name {
     static let nouvelElement = Notification.Name("ch.stackops.ghostpass.nouvelElement")
     static let generateur = Notification.Name("ch.stackops.ghostpass.generateur")
+    static let partager = Notification.Name("ch.stackops.ghostpass.partager")
+    static let corbeille = Notification.Name("ch.stackops.ghostpass.corbeille")
+    static let importer = Notification.Name("ch.stackops.ghostpass.importer")
+    static let exporter = Notification.Name("ch.stackops.ghostpass.exporter")
 }

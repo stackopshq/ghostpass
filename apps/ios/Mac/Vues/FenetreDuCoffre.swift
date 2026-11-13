@@ -15,6 +15,9 @@ struct FenetreDuCoffre: View {
     @State private var recherche = ""
     @State private var edition: CibleDEdition?
     @State private var aSupprimer: VaultEntry?
+    @State private var partageOuvert = false
+    @State private var importOuvert = false
+    @State private var exportOuvert = false
 
     var body: some View {
         Group {
@@ -42,6 +45,11 @@ struct FenetreDuCoffre: View {
             case .sante:
                 SanteDuCoffreMac(choisi: $choisi)
                     .navigationSplitViewColumnWidth(min: 300, ideal: 380)
+            case .corbeille:
+                // La corbeille se demande au serveur et n'est pas dans `entries` : la
+                // liste du milieu ne saurait pas l'afficher, et montrait un rayon vide.
+                CorbeilleMac()
+                    .navigationSplitViewColumnWidth(min: 340, ideal: 420)
             default:
                 // Le générateur ne vide pas la colonne : le coffre reste sous les yeux
                 // pendant qu'on fabrique un mot de passe, comme dans Bitwarden.
@@ -91,6 +99,15 @@ struct FenetreDuCoffre: View {
             EditeurDElement(cible: cible)
                 .environmentObject(store)
         }
+        .sheet(isPresented: $partageOuvert) {
+            PartageMac().environmentObject(store)
+        }
+        .sheet(isPresented: $importOuvert) {
+            ImportMac().environmentObject(store)
+        }
+        .sheet(isPresented: $exportOuvert) {
+            ExportMac().environmentObject(store)
+        }
         // Supprimer ne se confirme pas par habitude : ici le contenu est chiffré et la
         // corbeille du serveur est la seule copie restante. Dire laquelle part évite de
         // confirmer la mauvaise ligne.
@@ -111,6 +128,18 @@ struct FenetreDuCoffre: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .generateur)) { _ in
             rayon = .generateur
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .corbeille)) { _ in
+            rayon = .corbeille
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .partager)) { _ in
+            partageOuvert = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .importer)) { _ in
+            importOuvert = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .exporter)) { _ in
+            exportOuvert = true
         }
         // La recherche appartient à la barre de la fenêtre sur un Mac, pas à un champ
         // posé en haut de la liste.
