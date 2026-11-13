@@ -27,6 +27,8 @@
   <dict>
     <key>ch.stackops.ghostpass</key>
     <string>GhostPass Mac Developer ID</string>
+    <key>ch.stackops.ghostpass.autofill</key>
+    <string>GhostPass AutoFill Mac Developer ID</string>
   </dict>
 </dict>
 </plist>

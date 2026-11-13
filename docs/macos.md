@@ -15,11 +15,12 @@ colonnes, avec des menus et des raccourcis.
 | Quoi | Où |
 | --- | --- |
 | Certificat **Developer ID Application** | Trousseau de session. Il ne se crée pas par l'API : seul le titulaire du compte peut le demander, depuis Xcode. |
-| Profil **GhostPass Mac Developer ID** | `~/Library/Developer/Xcode/UserData/Provisioning Profiles/<uuid>.provisionprofile` |
+| Profils **GhostPass Mac Developer ID** et **GhostPass AutoFill Mac Developer ID** | `~/Library/Developer/Xcode/UserData/Provisioning Profiles/<uuid>.provisionprofile` |
 | Clé privée **Sparkle** | Trousseau de session, compte `ghostpass`. Copie dans OpenBao, `kv/ghostpass/sparkle`. |
 | Clé d'API **App Store Connect** | `~/.appstoreconnect/private_keys/AuthKey_TR6QWX32HT.p8`, pour `notarytool`. |
 
-Le profil se crée par l'API, lui :
+Les profils se créent par l'API, eux — un par identifiant de paquet, celui de
+l'application (`6UTYWHLYWT`) et celui de l'extension (`V9NZZ9P747`) :
 
 ```bash
 POST /v1/profiles
@@ -51,7 +52,12 @@ un geste à part, fait depuis `suite-site`.
    désigne pas sa cause. D'où `CODE_SIGN_STYLE=Manual` et le profil nommé.
 2. **`destination` dans `ExportOptions-macos.plist`.** Sans `<string>export</string>`,
    `xcodebuild -exportArchive` essaie de *téléverser* l'archive.
-3. **`com.apple.security.get-task-allow`.** Une compilation `Release` ordinaire le pose
+3. **Le nom du profil sur la ligne de commande.** `PROVISIONING_PROFILE_SPECIFIER`
+   passé à `xcodebuild` s'applique à **toutes** les cibles, et l'extension se voit alors
+   proposer le profil de l'application : « does not match the bundle ID ». Chaque cible
+   nomme le sien dans `project.yml`, en configuration `Release` seulement — une
+   compilation de poste signe à l'identité ad hoc et n'a pas de profil.
+4. **`com.apple.security.get-task-allow`.** Une compilation `Release` ordinaire le pose
    quand même ; le service de notarisation refuse tout paquet qui le porte. Seul
    `-exportArchive` le retire — copier le `.app` depuis l'archive ne suffit pas. Le script
    le vérifie avant de soumettre, pour ne pas découvrir la panne après l'envoi.
@@ -80,5 +86,19 @@ et l'installation échoue à la fin — le pire ordre possible.
   `10bbdfba-7953-43d9-85aa-f4deb79abdf0`, acceptée. `spctl` rend
   `source=Notarized Developer ID` sur l'image comme sur l'application qu'elle contient.
 - Appcast signé, prêt, **non publié**.
-- Reste à faire : l'extension de remplissage `ASCredentialProvider` pour macOS, l'extension
-  Safari, et la corbeille (`loadTrash` n'est pas câblée dans la fenêtre).
+- **L'extension de remplissage est là** (`GhostpassAutoFillMac`), embarquée dans le paquet
+  et enregistrée par le système : `pluginkit -mAvvv -p com.apple.authentication-services-credential-provider-ui`
+  la montre dès que l'application signée a été lancée une fois. Elle s'active dans
+  Réglages Système › Mots de passe.
+
+  Elle n'a pas besoin d'une extension Safari : depuis macOS 14, Safari va chercher les
+  identifiants auprès des fournisseurs du système, comme sur un iPhone.
+
+- **Le groupe d'applications n'a pas la même forme que sur iOS** : `9WHCJ5W7S6.…` ici,
+  `group.…` là-bas. `SharedStore.appGroup` porte la distinction. S'y tromper ne produit
+  aucune erreur — l'application dépose un coffre dans son conteneur privé, l'extension
+  n'y voit rien, et répond « aucun identifiant » sur tous les sites.
+
+- Reste à faire : l'administration des équipes (aujourd'hui en lecture seule), l'accès
+  d'urgence, le kit de récupération et le second facteur, qui n'ont pas encore d'écran
+  ici.

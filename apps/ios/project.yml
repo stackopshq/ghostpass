@@ -203,6 +203,9 @@ targets:
       - framework: GhostpassCrypto.xcframework
         embed: false
       - package: Sparkle
+      # L'extension vit dans le paquet de l'application : c'est ainsi que le système la
+      # découvre. Compilée sans être embarquée, elle n'existerait pour personne.
+      - target: GhostpassAutoFillMac
     settings:
       base:
         # Le même identifiant que l'application iOS : c'est le même produit, et
@@ -224,6 +227,51 @@ targets:
         # droits : elle paraît dans « À propos », que l'on n'écrit nulle part ailleurs.
         INFOPLIST_KEY_NSHumanReadableCopyright: >-
           © 2026 StackOps. Chiffré de bout en bout, sur votre appareil.
+      configs:
+        # Seulement en Release : une compilation de poste signe à l'identité ad hoc, et
+        # exiger un profil là l'empêcherait de démarrer.
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: GhostPass Mac Developer ID
+
+  # Le remplissage automatique sur un Mac.
+  #
+  # Depuis macOS 14, Safari et les navigateurs qui passent par le système vont chercher
+  # les identifiants auprès des fournisseurs déclarés, comme sur un iPhone. Sans cette
+  # cible, GhostPass ne paraît nulle part dans Réglages Système › Mots de passe.
+  #
+  # Elle partage `AutoFillStore` avec l'extension iOS — il ne dépend d'aucun cadriciel
+  # d'interface — mais pas sa vue : `AutoFillView` est une pile d'écrans de téléphone.
+  GhostpassAutoFillMac:
+    type: app-extension
+    platform: macOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Ghostpass/Model
+      - path: Ghostpass/Services
+      - path: Ghostpass/Theme
+      - path: Ghostpass/Resources
+      - path: Ghostpass/Assets.xcassets
+      - path: Ghostpass/PrivacyInfo.xcprivacy
+      - path: Generated
+      - path: GhostpassAutoFill/AutoFillStore.swift
+      - path: MacAutoFill
+        excludes: ["Info.plist", "GhostpassAutoFillMac.entitlements"]
+    dependencies:
+      - framework: GhostpassCrypto.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ch.stackops.ghostpass.autofill
+        CODE_SIGN_ENTITLEMENTS: MacAutoFill/GhostpassAutoFillMac.entitlements
+        # Désactivé : le dictionnaire `NSExtension` ne se décrit pas en réglages de
+        # compilation, et le fichier doit donc être écrit à la main.
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: MacAutoFill/Info.plist
+        ENABLE_HARDENED_RUNTIME: YES
+        OTHER_LDFLAGS: -lc++
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: GhostPass AutoFill Mac Developer ID
 
   # Tests de contrat : la couture JSON serveur ↔ cœur Rust ↔ types Swift.
   # Ni réseau ni interface — ils tournent en quelques secondes.

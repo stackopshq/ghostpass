@@ -17,7 +17,11 @@ set -euo pipefail
 RACINE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SORTIE="${1:-$RACINE/build/macos}"
 EQUIPE="9WHCJ5W7S6"
-PROFIL="GhostPass Mac Developer ID"
+# Les profils sont nommés **par cible** dans `apps/ios/project.yml` : passés ici, ils
+# s'appliqueraient aux deux, et l'extension se verrait proposer celui de l'application —
+# « does not match the bundle ID », sur une ligne qui a l'air juste.
+PROFIL_APP="GhostPass Mac Developer ID"
+PROFIL_EXT="GhostPass AutoFill Mac Developer ID"
 COMPTE_SPARKLE="ghostpass"
 CLE_ASC="${ASC_KEY_PATH:-$HOME/.appstoreconnect/private_keys/AuthKey_TR6QWX32HT.p8}"
 ID_CLE_ASC="${ASC_KEY_ID:-TR6QWX32HT}"
@@ -26,6 +30,10 @@ EMETTEUR_ASC="${ASC_ISSUER_ID:-377225bb-69ce-4948-8d44-dacea921ab1e}"
 echo "→ vérifications"
 security find-identity -v -p codesigning | grep -q "Developer ID Application: .*($EQUIPE)" \
   || { echo "certificat Developer ID absent du trousseau" >&2; exit 1; }
+for profil in "$PROFIL_APP" "$PROFIL_EXT"; do
+  grep -qr "$profil" ~/Library/Developer/Xcode/UserData/Provisioning\ Profiles/ 2>/dev/null \
+    || { echo "profil absent : $profil (voir docs/macos.md)" >&2; exit 1; }
+done
 [ -f "$CLE_ASC" ] || { echo "clé App Store Connect absente : $CLE_ASC" >&2; exit 1; }
 
 # Sparkle garde sa clé privée dans le trousseau. `-p` ne fait que lire la moitié publique :
@@ -49,7 +57,7 @@ echo "→ archive"
 xcodebuild -project "$RACINE/apps/ios/Ghostpass.xcodeproj" -scheme GhostpassMac \
   -configuration Release -archivePath "$ARCHIVE" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Developer ID Application" \
-  DEVELOPMENT_TEAM="$EQUIPE" PROVISIONING_PROFILE_SPECIFIER="$PROFIL" \
+  DEVELOPMENT_TEAM="$EQUIPE" \
   archive >"$SORTIE/archive.log" 2>&1
 
 echo "→ export"
