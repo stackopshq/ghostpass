@@ -73,10 +73,21 @@ DMG="$SORTIE/GhostPass-$VERSION.dmg"
 
 echo "→ vérification de ce qui va être livré"
 codesign --verify --deep --strict "$APP"
-codesign -dvvv "$APP" 2>&1 | grep -q "flags=0x10000(runtime)" \
-  || { echo "durcissement absent : la notarisation refusera" >&2; exit 1; }
-! codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q get-task-allow \
-  || { echo "droit de débogage présent : la notarisation refusera" >&2; exit 1; }
+
+# La sortie est capturée **avant** d'être filtrée, et ce n'est pas un détail de style :
+# sous `pipefail`, un `grep -q` qui s'arrête au premier résultat ferme le tuyau, `codesign`
+# meurt d'un SIGPIPE, et le pipeline rend 141 alors que la vérification vient de réussir.
+# Le script refusait ainsi une application correctement durcie, en annonçant l'inverse de
+# ce qu'il avait constaté.
+SIGNATURE="$(codesign -dvvv "$APP" 2>&1)"
+case "$SIGNATURE" in
+  *"flags=0x10000(runtime)"*) ;;
+  *) echo "durcissement absent : la notarisation refusera" >&2; exit 1 ;;
+esac
+DROITS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null || true)"
+case "$DROITS" in
+  *get-task-allow*) echo "droit de débogage présent : la notarisation refusera" >&2; exit 1 ;;
+esac
 
 echo "→ image disque"
 RACINE_DMG="$SORTIE/dmg"

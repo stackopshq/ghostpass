@@ -227,6 +227,11 @@ targets:
         # droits : elle paraît dans « À propos », que l'on n'écrit nulle part ailleurs.
         INFOPLIST_KEY_NSHumanReadableCopyright: >-
           © 2026 StackOps. Chiffré de bout en bout, sur votre appareil.
+        # La version du Mac suit la sienne, pas celle de l'iPhone : les deux produits se
+        # livrent par des chemins différents, à des rythmes différents, et faire croire
+        # qu'une 1.0.1 de Mac est la 1.0.1 de l'App Store décrirait mal les deux.
+        MARKETING_VERSION: "1.0.1"
+        CURRENT_PROJECT_VERSION: "2"
       configs:
         # Seulement en Release : une compilation de poste signe à l'identité ad hoc, et
         # exiger un profil là l'empêcherait de démarrer.
@@ -269,6 +274,10 @@ targets:
         INFOPLIST_FILE: MacAutoFill/Info.plist
         ENABLE_HARDENED_RUNTIME: YES
         OTHER_LDFLAGS: -lc++
+        # Les mêmes que l'application qui l'embarque : une extension dont la version
+        # diverge fait échouer la validation du paquet.
+        MARKETING_VERSION: "1.0.1"
+        CURRENT_PROJECT_VERSION: "2"
       configs:
         Release:
           PROVISIONING_PROFILE_SPECIFIER: GhostPass AutoFill Mac Developer ID
