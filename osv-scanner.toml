@@ -11,3 +11,11 @@
 id = "RUSTSEC-2026-0374"
 ignoreUntil = 2027-01-31T00:00:00Z
 reason = "basic-toml : abandon, outil de génération uniffi seulement ; à retirer avec la montée d'uniffi"
+
+# curve25519-dalek 4.1.3, backend AVX-512 (voir .cargo/audit.toml) : ce backend
+# n'est choisi qu'avec un rustc nightly, et nous compilons en stable ; seul X25519
+# est utilisé (via crypto_box), et l'avis le déclare non touché.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0620"
+ignoreUntil = 2027-02-28T00:00:00Z
+reason = "curve25519-dalek : backend AVX-512 seulement compilé en nightly, nous compilons en stable ; X25519 non touché"

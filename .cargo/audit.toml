@@ -1,0 +1,16 @@
+# Exceptions de cargo-audit. Chacune porte sa raison ; cargo-audit ne gère pas
+# d'échéance, la date de réexamen est donc écrite ici et dans osv-scanner.toml.
+
+[advisories]
+ignore = [
+  # RUSTSEC-2026-0620 : curve25519-dalek 4.1.3, erreur de calcul dans le backend
+  # AVX-512. En 4.0.0–4.1.3, ce backend n'est choisi que si le crate est compilé
+  # avec un rustc nightly. Toutes nos compilations utilisent un rustc stable (CI :
+  # rust:1.90, pas de rust-toolchain, pas de --cfg curve25519_dalek_backend), et
+  # wasm32 n'est pas concerné (l'avis vise x86_64). De plus, curve25519-dalek
+  # n'entre que par crypto_box 0.9.1, qui n'utilise que X25519 (multiplication sur
+  # la seule coordonnée x), que l'avis déclare non touchée.
+  # Correctif : curve25519-dalek >= 5.1.0, qui viendra avec la version de crypto_box
+  # qui l'adopte. À réexaminer avant le 2027-02-28.
+  "RUSTSEC-2026-0620",
+]
