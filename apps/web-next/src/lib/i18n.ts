@@ -88,6 +88,12 @@ const en: Dict = {
   "auth.registrationClosed":
     "This instance does not accept new accounts. Ask whoever hosts it to create yours.",
   "auth.accountSuspended": "This account is suspended. Contact whoever hosts this instance.",
+  "auth.bootstrapNotice":
+    "Activation link: create the first account of this instance, its administrator account.",
+  "auth.bootstrapRequired":
+    "This instance is waiting for its first account, which needs the activation link. Open the link you received again.",
+  "auth.bootstrapEmail":
+    "This activation link is for another address. Sign up with the address it was sent to.",
   "auth.privacy": "Privacy policy",
   "auth.privacyNotice":
     "By creating an account you accept our handling of your data — what we hold, and what we cannot read:",
@@ -733,6 +739,12 @@ const fr: Dict = {
   "auth.registrationClosed":
     "Cette instance n'accepte pas de nouveaux comptes. Demandez à qui l'héberge de créer le vôtre.",
   "auth.accountSuspended": "Ce compte est suspendu. Contactez qui héberge cette instance.",
+  "auth.bootstrapNotice":
+    "Lien d'activation : créez le premier compte de cette instance, celui de son administrateur.",
+  "auth.bootstrapRequired":
+    "Cette instance attend son premier compte, qui demande le lien d'activation. Rouvrez le lien que vous avez reçu.",
+  "auth.bootstrapEmail":
+    "Ce lien d'activation est prévu pour une autre adresse. Inscrivez-vous avec celle qui l'a reçu.",
   "auth.privacy": "Politique de confidentialité",
   "auth.privacyNotice":
     "En créant un compte, vous acceptez le traitement de vos données — ce que nous détenons, et ce que nous ne pouvons pas lire :",

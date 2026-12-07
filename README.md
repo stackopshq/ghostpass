@@ -124,6 +124,14 @@ To pin sign-up in your deployment files instead, set
 `GHOSTPASS_REGISTRATION=closed` (or `open`): the view then shows it and cannot
 change it.
 
+Setting up an instance for someone else? Set `GHOSTPASS_BOOTSTRAP_TOKEN` (at
+least 32 characters, `openssl rand -hex 32`) and their address in
+`GHOSTPASS_ADMIN_EMAILS`, then send them
+`https://<instance>/#bootstrap=<token>`. Until the first account exists, only
+that link can create it; afterwards sign-up is closed by default and they open
+it from the view. They choose their master password themselves: you never know
+it.
+
 To update: `git pull`, then `podman compose -f compose.selfhost.yml pull` and
 `up -d` again.
 

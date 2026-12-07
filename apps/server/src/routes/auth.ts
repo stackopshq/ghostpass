@@ -20,7 +20,8 @@ import {
   verifyServerSecret,
 } from "../services/security.js";
 import { verifierLeSecondFacteur } from "../services/mfa.js";
-import { COMPTE_SUSPENDU } from "../services/administration.js";
+import { COMPTE_SUSPENDU, adminsDeLInstance } from "../services/administration.js";
+import { amorcageEnAttente, creerLePremierCompte, jetonCorrect } from "../services/amorcage.js";
 
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 jours
 const DEFAULT_KDF_PARAMS = JSON.stringify({
@@ -36,6 +37,9 @@ const registerSchema = z.object({
   encryptedUserKey: z.string().min(1),
   encryptedPrivateKey: z.string().min(1),
   publicKey: z.string().min(1),
+  // Le jeton du lien d'activation, pour le premier compte d'une instance hébergée. Ignoré
+  // hors amorçage. Borné : il est haché, et rien ne justifie de hacher un mégaoctet.
+  bootstrapToken: z.string().max(512).optional(),
 });
 
 const preloginSchema = z.object({ email: z.string().email() });
@@ -60,34 +64,71 @@ export function registerAuthRoutes(app: FastifyInstance, db: DB): void {
     "/api/auth/register",
     { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
     async (req, reply) => {
-    // Fermée par l'hébergeur (environnement ou vue d'administration). Refusé ici même si
-    // le client masque déjà le bouton : un client n'est pas une frontière.
-    if (!(await inscriptionOuverte(db))) {
-      return reply.code(403).send({ error: "inscription fermée", code: "registration_closed" });
-    }
-    const parsed = registerSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: "requête invalide" });
-    }
-    const body = parsed.data;
-    const email = normalizeEmail(body.email);
-
-    if (await users.findByEmail(db, email)) {
-      return reply.code(409).send({ error: "email déjà utilisé" });
-    }
-
-    const { hash, salt } = hashServerSecret(body.masterPasswordHash);
     const userId = newId();
-    await users.create(db, {
-      id: userId,
-      email,
-      kdfParams: body.kdfParams,
-      serverPasswordHash: hash,
-      passwordSalt: salt,
-      encryptedUserKey: body.encryptedUserKey,
-      encryptedPrivateKey: body.encryptedPrivateKey,
-      publicKey: body.publicKey,
-    });
+    const creer = (cible: DB, body: z.infer<typeof registerSchema>, email: string) => {
+      const { hash, salt } = hashServerSecret(body.masterPasswordHash);
+      return users.create(cible, {
+        id: userId,
+        email,
+        kdfParams: body.kdfParams,
+        serverPasswordHash: hash,
+        passwordSalt: salt,
+        encryptedUserKey: body.encryptedUserKey,
+        encryptedPrivateKey: body.encryptedPrivateKey,
+        publicKey: body.publicKey,
+      });
+    };
+
+    // Amorçage : instance sans compte et jeton configuré. Le jeton décide seul, avant le
+    // réglage ouvert/fermé : c'est ce qui permet de livrer une instance fermée et d'y faire
+    // entrer son client. Voir services/amorcage.ts.
+    const jeton = await amorcageEnAttente(db);
+    let premier = false;
+    if (jeton) {
+      const parsed = registerSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "requête invalide" });
+      }
+      const body = parsed.data;
+      const email = normalizeEmail(body.email);
+      if (!jetonCorrect(body.bootstrapToken, jeton)) {
+        return reply
+          .code(403)
+          .send({ error: "jeton d'amorçage requis", code: "bootstrap_required" });
+      }
+      // Le jeton dit QUI peut s'inscrire ; l'adresse dit SOUS QUEL NOM. Sans ce contrôle, un
+      // lien d'activation transféré ferait un premier compte qui n'est pas administrateur, et
+      // l'instance n'aurait plus personne pour l'administrer.
+      const admins = adminsDeLInstance();
+      if (admins.size > 0 && !admins.has(email)) {
+        return reply.code(403).send({
+          error: "cette adresse n'est pas celle de l'administrateur attendu",
+          code: "bootstrap_email",
+        });
+      }
+      premier = await creerLePremierCompte(db, (trx) => creer(trx, body, email));
+      // `false` : un autre premier compte est passé juste avant. Le jeton ne vaut plus rien,
+      // l'inscription suit maintenant ses règles habituelles, plus bas.
+    }
+
+    if (!premier) {
+      // Fermée par l'hébergeur (environnement ou vue d'administration). Refusé ici même si
+      // le client masque déjà le bouton : un client n'est pas une frontière.
+      if (!(await inscriptionOuverte(db))) {
+        return reply.code(403).send({ error: "inscription fermée", code: "registration_closed" });
+      }
+      const parsed = registerSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "requête invalide" });
+      }
+      const body = parsed.data;
+      const email = normalizeEmail(body.email);
+
+      if (await users.findByEmail(db, email)) {
+        return reply.code(409).send({ error: "email déjà utilisé" });
+      }
+      await creer(db, body, email);
+    }
 
     await recordLogin(req, userId);
     const { token, tokenHash } = createSessionToken();

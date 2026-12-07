@@ -230,7 +230,9 @@ export const api = {
       body: { serverPassword, ...(totpCode ? { totpCode } : {}) },
     });
   },
-  register(data: RegistrationData) {
+  /** `bootstrapToken` : le jeton du lien d'activation, pour le premier compte d'une
+   *  instance hébergée. Voir `lib/amorcage.ts`. */
+  register(data: RegistrationData & { bootstrapToken?: string }) {
     return http<{ userId: string; token: string }>("/api/auth/register", {
       method: "POST",
       body: data,

@@ -5,6 +5,7 @@ import { programmerLaPurge } from "./services/retention.js";
 import { chargerLaCle, definirLaCle } from "./services/secretAtRest.js";
 import { avertissementDOrigine } from "./services/webauthn.js";
 import { etatDeLInscription, lireLInscription } from "./services/inscription.js";
+import { amorcageEnAttente, lireLeJetonDAmorcage } from "./services/amorcage.js";
 
 const PORT = Number(process.env.PORT ?? 3000);
 
@@ -25,6 +26,8 @@ try {
   // chiffrement s'applique alors qu'il ne s'applique pas.
   // Une valeur illisible arrête tout ici, avant d'écouter : voir services/inscription.ts.
   lireLInscription();
+  // Même règle pour le jeton d'amorçage : trop court, le serveur ne démarre pas.
+  lireLeJetonDAmorcage();
 
   const cle = chargerLaCle(process.env.MFA_SECRET_KEY);
   definirLaCle(cle);
@@ -60,6 +63,12 @@ try {
       ? `Inscription OUVERTE (${origine}) : n'importe qui peut créer un compte`
       : `Inscription fermée (${origine})`,
   );
+  // Jamais le jeton lui-même : seulement qu'il est attendu.
+  if (await amorcageEnAttente(db)) {
+    app.log.info(
+      "Amorçage en attente : aucun compte, le premier exige GHOSTPASS_BOOTSTRAP_TOKEN (lien d'activation)",
+    );
+  }
   if (backfilled > 0) {
     app.log.info(
       `Collection par défaut créée pour ${backfilled} organisation(s) sans collection`,

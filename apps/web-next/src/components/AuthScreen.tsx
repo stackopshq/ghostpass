@@ -8,8 +8,9 @@
 // serveur n'a jamais vu. C'est pourquoi le SSO ne suffit pas à ouvrir un coffre :
 // il prouve qui vous êtes, pas ce que vous savez.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { lireLeLienDActivation } from "@/lib/amorcage";
 import {
   computeLoginHash,
   ensureCryptoReady,
@@ -60,6 +61,21 @@ export function AuthScreen() {
 
   const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+  // Le lien d'activation d'une instance hébergée (`#bootstrap=<jeton>`) : on garde le jeton
+  // en mémoire, on le retire aussitôt de l'adresse, et on ouvre l'inscription. Une référence
+  // et non un état seul : la réponse de `/api/config`, plus bas, doit savoir qu'il est là
+  // pour ne pas refermer l'inscription que ce lien vient d'ouvrir.
+  const jetonDAmorcage = useRef<string | null>(null);
+  const [amorcage, setAmorcage] = useState(false);
+  useEffect(() => {
+    const { jeton, propre } = lireLeLienDActivation(window.location);
+    if (propre !== null) window.history.replaceState(null, "", propre);
+    if (!jeton) return;
+    jetonDAmorcage.current = jeton;
+    setAmorcage(true);
+    setMode("register");
+  }, []);
+
   // Le retour du fournisseur d'identité arrive sur `/sso/callback?code&state`.
   // On nettoie l'URL tout de suite : laisser le code dans la barre d'adresse le
   // met dans l'historique, et un code d'autorisation n'a rien à y faire.
@@ -92,7 +108,13 @@ export function AuthScreen() {
       await ensureCryptoReady();
       if (mode === "register") {
         const { data, account } = register(email, motDePasse);
-        const res = await api.register(data);
+        const res = await api.register({
+          ...data,
+          ...(jetonDAmorcage.current ? { bootstrapToken: jetonDAmorcage.current } : {}),
+        });
+        // Le premier compte est fait : le jeton ne vaut plus rien, inutile de le garder.
+        jetonDAmorcage.current = null;
+        setAmorcage(false);
         ouvrir(res.token, account);
       } else {
         const { kdfParams } = await api.prelogin(email);
@@ -127,6 +149,13 @@ export function AuthScreen() {
         setInscriptionFermee(true);
         setMode("login");
         setErreur(t("auth.registrationClosed"));
+      } else if (err instanceof Error && err.message === "jeton d'amorçage requis") {
+        setErreur(t("auth.bootstrapRequired"));
+      } else if (
+        err instanceof Error &&
+        err.message === "cette adresse n'est pas celle de l'administrateur attendu"
+      ) {
+        setErreur(t("auth.bootstrapEmail"));
       } else if (err instanceof Error && err.message === "compte suspendu") {
         setErreur(t("auth.accountSuspended"));
       } else {
@@ -231,7 +260,9 @@ export function AuthScreen() {
       .then((c) => {
         if (!vivant) return;
         if (c.privacyUrl) setUrlConfidentialite(c.privacyUrl);
-        if (c.registration === "closed") {
+        // Pendant l'amorçage le serveur se dit fermé, et il l'est, sauf pour le porteur du
+        // lien d'activation : celui-là garde son formulaire.
+        if (c.registration === "closed" && !jetonDAmorcage.current) {
           setInscriptionFermee(true);
           setMode((m) => (m === "register" ? "login" : m));
         }
@@ -428,6 +459,9 @@ export function AuthScreen() {
           ) : (
             <>
               <TeteDePanneau titre={mode === "login" ? t("auth.signIn") : t("auth.signUp")} />
+              {amorcage && mode === "register" && (
+                <p className="mb-3 text-sm text-muted">{t("auth.bootstrapNotice")}</p>
+              )}
               <form onSubmit={soumettre}>
                 <Champ label={t("auth.email")}>
                   <Saisie
