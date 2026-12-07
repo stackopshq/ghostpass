@@ -58,6 +58,9 @@ services:
       GHOSTPASS_REGISTRATION: ${GHOSTPASS_REGISTRATION:-}
       # Adresses des administrateurs de l'instance (vue « Administration »).
       GHOSTPASS_ADMIN_EMAILS: ${GHOSTPASS_ADMIN_EMAILS:-}
+      # Instance installée pour quelqu'un d'autre : le premier compte exige ce
+      # jeton (lien https://<instance>/#bootstrap=<jeton>). Voir .env.example.
+      GHOSTPASS_BOOTSTRAP_TOKEN: ${GHOSTPASS_BOOTSTRAP_TOKEN:-}
     depends_on:
       postgres:
         condition: service_healthy
