@@ -22,6 +22,7 @@ import {
 import { verifierLeSecondFacteur } from "../services/mfa.js";
 import { COMPTE_SUSPENDU, adminsDeLInstance } from "../services/administration.js";
 import { amorcageEnAttente, creerLePremierCompte, jetonCorrect } from "../services/amorcage.js";
+import type { Limites } from "../services/reseau.js";
 
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 jours
 const DEFAULT_KDF_PARAMS = JSON.stringify({
@@ -50,7 +51,7 @@ const loginSchema = z.object({
   webauthnResponse: z.any().optional(),
 });
 
-export function registerAuthRoutes(app: FastifyInstance, db: DB): void {
+export function registerAuthRoutes(app: FastifyInstance, db: DB, limites: Limites): void {
   const authenticate = makeAuthenticate(db);
 
   // Enregistre une connexion (historique / détection d'anomalies).
@@ -62,7 +63,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: DB): void {
   // Inscription : stocke les blobs chiffrés et ouvre une session.
   app.post(
     "/api/auth/register",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { config: { rateLimit: { max: limites.connexion, timeWindow: "1 minute" } } },
     async (req, reply) => {
     const userId = newId();
     const creer = (cible: DB, body: z.infer<typeof registerSchema>, email: string) => {
@@ -153,7 +154,7 @@ export function registerAuthRoutes(app: FastifyInstance, db: DB): void {
   // Connexion : vérifie le hash et renvoie le token + les blobs pour déverrouiller le coffre.
   app.post(
     "/api/auth/login",
-    { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } },
+    { config: { rateLimit: { max: limites.connexion, timeWindow: "1 minute" } } },
     async (req, reply) => {
     const parsed = loginSchema.safeParse(req.body);
     if (!parsed.success) {

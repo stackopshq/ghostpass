@@ -46,8 +46,13 @@ RUN npm ci
 # ---------------------------------------------------------------------------
 FROM docker.io/library/node:22.20.0-bookworm-slim
 
+# La version que `/health` annonce : l'étiquette, posée par la CI (job `images`).
+# Une image construite à la main dit `dev`, ce qui est vrai.
+ARG GHOSTPASS_VERSION=dev
+
 ENV NODE_ENV=production \
-    PORT=3000
+    PORT=3000 \
+    GHOSTPASS_VERSION=${GHOSTPASS_VERSION}
 
 # Utilisateur non privilégié : l'image `node` fournit déjà `node` (uid 1000).
 # Le processus n'a aucune raison d'être root, et un gestionnaire de mots de
