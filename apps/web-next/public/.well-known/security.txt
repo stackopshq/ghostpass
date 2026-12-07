@@ -12,7 +12,7 @@
 # et elle figure ici parce que l'accord de sous-traitance affirme qu'elle y
 # figure : une adresse de recours annoncée mais introuvable n'est pas une voie
 # de recours. La politique elle-même est servie par l'application, sur
-# https://ghostpass.stackops.ch/confidentialite : pas de champ dédié pour elle
+# https://pass.ghostsuite.cloud/confidentialite : pas de champ dédié pour elle
 # dans la RFC, et inventer un nom de champ non enregistré ferait trébucher les
 # outils de collecte.
 #
@@ -21,15 +21,15 @@
 # adresse de signalement qui rebondit est pire que pas de fichier du tout,
 # puisqu'elle fait croire au chercheur que le message est parti. N'inscrire ici
 # qu'une adresse dont on a vérifié qu'elle reçoit.
-Contact: mailto:contact@stackops.ch
-Contact: mailto:privacy@stackops.ch
+Contact: mailto:contact@stackops.fr
+Contact: mailto:privacy@stackops.fr
 # Obligatoire (RFC 9116 §2.5.5) : sans lui, rien ne distingue ce fichier d'une
 # copie abandonnée. À repousser à chaque revue annuelle ; une date dépassée doit
 # se lire comme « ce fichier n'est plus tenu ».
 Expires: 2027-08-31T00:00:00.000Z
 Preferred-Languages: fr, en
-Canonical: https://ghostpass.stackops.ch/.well-known/security.txt
-Policy: https://git.stackops.ch/stackops/ghostpass/src/branch/main/SECURITY.md
+Canonical: https://pass.ghostsuite.cloud/.well-known/security.txt
+Policy: https://github.com/stackopshq/ghostpass/blob/main/SECURITY.md
 
 # Ce que nous nous engageons à faire : accuser réception sous 72 heures, vous
 # tenir informé de la correction, et vous créditer si vous le souhaitez.
