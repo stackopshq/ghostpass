@@ -504,6 +504,11 @@ images:
     # Sept caractères, comme les balises déjà publiées depuis Gitea : un
     # épinglage `sha-…` existant doit continuer de désigner la même forme.
     - SHORT="${CI_COMMIT_SHA:0:7}"
+    # Ce que `/health` annonce : `v0.2.1` pour `server-v0.2.1`, `sha-<court>` sur
+    # `main`. Le 2026-12-07, GhostCal v0.2.1 se disait 0.1.0 sur ce point de
+    # contrôle : un numéro écrit à la main ment dès la version suivante.
+    - VERSION="${CI_COMMIT_TAG:+${CI_COMMIT_TAG#server-}}"
+    - VERSION="${VERSION:-sha-$SHORT}"
     # Les deux constructions EN SÉQUENCE : menées en parallèle elles se
     # corrompent le cache. Contexte = racine du dépôt, les deux Containerfile
     # y puisent (`crates/` pour le WASM de l'interface).
@@ -511,6 +516,7 @@ images:
       buildah build
       --label org.opencontainers.image.source=https://github.com/stackopshq/ghostpass
       --label org.opencontainers.image.revision="$CI_COMMIT_SHA"
+      --build-arg GHOSTPASS_VERSION="$VERSION"
       -f apps/server/Containerfile -t "ghostpass:sha-$SHORT" .
     - >-
       buildah build

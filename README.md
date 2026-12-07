@@ -132,6 +132,15 @@ that link can create it; afterwards sign-up is closed by default and they open
 it from the view. They choose their master password themselves: you never know
 it.
 
+Behind a TLS terminator, make sure it sets `X-Forwarded-For` (Caddy and nginx do
+by default). The server reads the client's address from that header only when it
+comes from a trusted proxy: loopback and private addresses by default, which
+covers the container networks. If clients reach the instance directly from a
+private network, without a proxy in front of `web`, set
+`GHOSTPASS_TRUSTED_PROXIES` to your proxies' exact addresses. The rate limits
+(`GHOSTPASS_RATE_LIMIT_MAX`, `GHOSTPASS_RATE_LIMIT_AUTH_MAX`) count per client
+address; see `.env.example`.
+
 To update: `git pull`, then `podman compose -f compose.selfhost.yml pull` and
 `up -d` again.
 

@@ -28,6 +28,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    # Plafonds de mémoire : une fuite ou un pic dans un conteneur ne doit pas
+    # emporter la machine. Mesuré le 2026-12-07 sur une instance de quinze
+    # comptes : API 146 Mo, PostgreSQL 55 Mo, nginx 3 Mo. Les plafonds laissent
+    # une large marge ; relevez-les pour une grosse instance.
+    mem_limit: 512m
     restart: unless-stopped
 
   app:
@@ -61,6 +66,12 @@ services:
       # Instance installée pour quelqu'un d'autre : le premier compte exige ce
       # jeton (lien https://<instance>/#bootstrap=<jeton>). Voir .env.example.
       GHOSTPASS_BOOTSTRAP_TOKEN: ${GHOSTPASS_BOOTSTRAP_TOKEN:-}
+      # Qui peut dire l'adresse du client (X-Forwarded-For), et combien de
+      # requêtes par minute chaque client a droit. Voir .env.example.
+      GHOSTPASS_TRUSTED_PROXIES: ${GHOSTPASS_TRUSTED_PROXIES:-}
+      GHOSTPASS_RATE_LIMIT_MAX: ${GHOSTPASS_RATE_LIMIT_MAX:-}
+      GHOSTPASS_RATE_LIMIT_AUTH_MAX: ${GHOSTPASS_RATE_LIMIT_AUTH_MAX:-}
+    mem_limit: 512m
     depends_on:
       postgres:
         condition: service_healthy
@@ -72,6 +83,7 @@ services:
       GHOSTPASS_API: http://ghostpass-app:3000
     ports:
       - "${BIND_ADDR:-127.0.0.1}:8080:8080"
+    mem_limit: 64m
     depends_on:
       - app
     restart: unless-stopped
