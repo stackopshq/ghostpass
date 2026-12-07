@@ -1,4 +1,5 @@
 import type { DB } from "../db/database.js";
+import { jetonDAmorcageConfigure } from "./amorcage.js";
 
 /**
  * L'inscription est-elle ouverte sur cette instance ?
@@ -16,6 +17,11 @@ import type { DB } from "../db/database.js";
  * Sans l'un ni l'autre : ouverte, parce que c'est le comportement de toutes les instances
  * existantes. Une montée de version qui fermerait l'inscription en silence empêcherait un
  * hébergeur d'ajouter le compte de quelqu'un sans qu'il comprenne pourquoi.
+ *
+ * Sauf quand `GHOSTPASS_BOOTSTRAP_TOKEN` est posée : le défaut est alors FERMÉ. Cette variable
+ * n'existe que pour une instance livrée par un hébergeur à un client, qui n'a aucune raison
+ * d'être ouverte à Internet ; son administrateur l'ouvre depuis sa vue s'il le veut. Aucune
+ * instance existante n'est concernée, puisque aucune ne pose cette variable. Voir amorcage.ts.
  *
  * **Une valeur inconnue fait échouer le démarrage.** Un `close` ou un `false` tapé de bonne
  * foi, retombé sur « ouverte », laisserait l'hébergeur croire son instance fermée alors
@@ -62,7 +68,7 @@ export async function etatDeLInscription(
   if (ligne?.value === "open" || ligne?.value === "closed") {
     return { registration: ligne.value, source: "admin" };
   }
-  return { registration: "open", source: "default" };
+  return { registration: jetonDAmorcageConfigure() ? "closed" : "open", source: "default" };
 }
 
 export async function inscriptionOuverte(db: DB): Promise<boolean> {
