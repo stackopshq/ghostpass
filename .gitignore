@@ -65,3 +65,5 @@ apps/ios/.build-appareil/
 # le dépôt quand ANDROID_HOME / GRADLE_USER_HOME ne disent pas ailleurs (cas de la CI).
 .android-sdk/
 .gradle-home/
+apps/ios/Release/
+apps/ios/Vitrine/

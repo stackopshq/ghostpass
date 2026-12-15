@@ -618,6 +618,91 @@ publier-wasm:
       echo "version à publier (lue dans le crate) : ${version}"
       npm publish --loglevel=error
 
+# ─── Publication iPhone (repris de GhostCal) ───
+#
+# Trois jobs manuels sur le Mac : l'envoi sur TestFlight, les captures des fiches, et la
+# soumission à la revue de l'App Store. Les variables d'équipe (DEVELOPMENT_TEAM,
+# ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_B64) sont celles du groupe stackopsplatform.
+.mac-publication:
+  stage: publier
+  tags: [macos]
+  resource_group: ios-runner-macos
+  needs: []
+  interruptible: false
+  variables:
+    GHOSTSUITE: $CI_PROJECT_DIR/ghostsuite
+  before_script:
+    - export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+    - |
+      for outil in git xcodebuild xcrun xcodegen cargo rustup python3 node npm; do
+        command -v "$outil" >/dev/null || { echo "$outil introuvable sur ce runner"; exit 1; }
+      done
+    - xcodebuild -version | sed -n 1p
+    - git clone --depth 1 --quiet "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/stackopsplatform/products/ghostsuite/ghostsuite.git" "$GHOSTSUITE"
+    - rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+
+# L'archive, l'envoi, puis le traitement d'Apple avant la mise en test.
+ios-testflight:
+  extends: .mac-publication
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+    - when: never
+  timeout: 90m
+  script:
+    - ./tools/ios/release-ios.sh
+  artifacts:
+    when: always
+    paths:
+      - apps/ios/Release/archive.log
+      - apps/ios/Release/export.log
+    expire_in: 30 days
+
+# Les captures seules, pour les regarder avant de soumettre : depuis une MR ou main.
+ios-captures:
+  extends: .mac-publication
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+    - when: never
+  timeout: 60m
+  script:
+    - (cd apps/server && npm ci)
+    - ./tools/ios/captures-stores.sh
+  artifacts:
+    when: always
+    paths:
+      - apps/ios/Vitrine
+    expire_in: 30 days
+
+# Nouvelles captures, nouveautés, dernier build de la version de project.yml (ou BUILD=…),
+# puis la revue. RETIRER=oui retire d'abord une version déjà en attente.
+ios-soumission:
+  extends: .mac-publication
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+    - when: never
+  timeout: 75m
+  script:
+    - (cd apps/server && npm ci)
+    - ./tools/ios/captures-stores.sh
+    - . tools/ios/asc-key.sh && CAPTURES="$CI_PROJECT_DIR/apps/ios/Vitrine" python3 tools/ios/soumission.py "${BUILD:-}"
+  artifacts:
+    when: always
+    paths:
+      - apps/ios/Vitrine
+    expire_in: 30 days
+
 # Crée la page Release sur GitHub pour chaque étiquette `server-v*`.
 #
 # Le dépôt GitLab est privé : GitHub est le seul endroit où le public voit une
