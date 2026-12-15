@@ -104,6 +104,20 @@ export const users = {
     return db.selectFrom("users").selectAll().where("id", "=", id).executeTakeFirst();
   },
 
+  /// Remplace la paire de clés de partage par sa version hybride (voir `PUT /api/account/keys`).
+  async setSharingKeys(
+    db: DB,
+    userId: string,
+    encryptedPrivateKey: string,
+    publicKey: string,
+  ): Promise<void> {
+    await db
+      .updateTable("users")
+      .set({ encrypted_private_key: encryptedPrivateKey, public_key: publicKey })
+      .where("id", "=", userId)
+      .execute();
+  },
+
   async setMfaSecret(db: DB, userId: string, secret: string): Promise<void> {
     // (Re)configure le secret, repasse en non activé et réinitialise l'anti-rejeu.
     //

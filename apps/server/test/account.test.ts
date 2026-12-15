@@ -413,3 +413,39 @@ test("l'effacement d'une cible ne déborde pas sur une adresse voisine", async (
 
   await app.close();
 });
+
+// Passage au post-quantique : la moitié X25519 ne bouge pas, sinon c'est une autre identité.
+test("la clé de partage ne passe qu'à sa propre version hybride", async () => {
+  const app = buildApp(openDatabase(":memory:"));
+  const x25519 = Buffer.alloc(32, 7);
+  const email = "pq@stackops.ch";
+  const r = await app.inject({
+    method: "POST",
+    url: "/api/auth/register",
+    payload: { ...INSCRIPTION, email, publicKey: x25519.toString("base64") },
+  });
+  const token = r.json().token as string;
+  const hybride = (x: Buffer) =>
+    Buffer.concat([Buffer.from([2]), x, Buffer.alloc(1184, 9)]).toString("base64");
+  const envoyer = (publicKey: string) =>
+    app.inject({
+      method: "PUT",
+      url: "/api/account/keys",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { encryptedPrivateKey: "2.bm91dmVhdQ.Y2xl", publicKey },
+    });
+
+  assert.equal((await envoyer(hybride(Buffer.alloc(32, 8)))).statusCode, 409, "autre X25519 refusée");
+  assert.equal((await envoyer(x25519.toString("base64"))).statusCode, 204, "même clé : rien à faire");
+  assert.equal((await envoyer(hybride(x25519))).statusCode, 204);
+  assert.equal((await envoyer(x25519.toString("base64"))).statusCode, 409, "pas de retour au classique");
+
+  const exp = await app.inject({
+    method: "GET",
+    url: "/api/account/export",
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(exp.json().account.publicKey, hybride(x25519));
+  assert.equal(exp.json().account.encryptedPrivateKey, "2.bm91dmVhdQ.Y2xl");
+  await app.close();
+});

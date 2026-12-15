@@ -35,6 +35,7 @@ export type AuditAction =
   | "emergency.approve"
   | "account.export"
   | "account.delete"
+  | "account.keys.hybrid"
   | "admin.user.suspend"
   | "admin.user.reactivate"
   | "admin.user.delete"
