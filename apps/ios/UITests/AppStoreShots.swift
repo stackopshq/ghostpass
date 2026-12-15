@@ -129,7 +129,10 @@ final class AppStoreShots: XCTestCase {
             }
         }
         reveiller(app)
-        Thread.sleep(forTimeInterval: 1.5)
+        // Les logos des sites passent par le serveur, qui va les chercher sur Internet à
+        // la première demande : il lui faut plusieurs secondes, et une capture prise avant
+        // montre des initiales là où la fiche doit montrer des logos.
+        Thread.sleep(forTimeInterval: 8.0)
         prendre(1, "coffre")
 
         // Une fiche : c'est là qu'on voit le contenu réel d'un identifiant. On vise l'item
@@ -153,8 +156,21 @@ final class AppStoreShots: XCTestCase {
             rang: 3, nom: "sante")
         ouvrirDepuisLeMenu(
             app, "button.send", titres: ["Partager un secret", "Share a secret"],
-            rang: 4, nom: "partage")
+            rang: 4, nom: "partage", preparer: saisirUnSecret)
         prendreLeGenerateur(app)
+    }
+
+    /// Un secret saisi, comme sur Android : un écran de partage vide montre un bouton
+    /// « Créer le lien » éteint, et ne dit pas à quoi sert l'écran.
+    private func saisirUnSecret(_ app: XCUIApplication) {
+        let francais = app.navigationBars["Partager un secret"].exists
+        remplir(
+            app, "field.sendSecret",
+            francais ? "Code du local technique : 4821" : "Server room door code: 4821")
+        // Le clavier couvrirait la moitié de l'écran : l'écran le replie quand on fait
+        // défiler (`scrollDismissesKeyboard`), un glissement vers le bas suffit.
+        app.scrollViews.firstMatch.swipeDown()
+        Thread.sleep(forTimeInterval: 1.5)
     }
 
     /// Le générateur de mots de passe, atteint par la création d'un item.
@@ -205,7 +221,8 @@ final class AppStoreShots: XCTestCase {
     /// alors sur « ne s'ouvre pas depuis le menu » — ce qui accuse le menu, alors que
     /// l'écran était ouvert et s'appelait simplement « Vault health ».
     private func ouvrirDepuisLeMenu(
-        _ app: XCUIApplication, _ identifiant: String, titres: [String], rang: Int, nom: String
+        _ app: XCUIApplication, _ identifiant: String, titres: [String], rang: Int, nom: String,
+        preparer: ((XCUIApplication) -> Void)? = nil
     ) {
         let titre = titres.joined(separator: " / ")
         let menu = app.buttons["button.settings"]
@@ -240,6 +257,7 @@ final class AppStoreShots: XCTestCase {
         // La feuille est là, mais son contenu peut encore se remplir : la santé du coffre
         // examine les items avant d'afficher son verdict.
         Thread.sleep(forTimeInterval: 2.5)
+        preparer?(app)
         prendre(rang, nom)
 
         // Refermer, pour repartir du coffre à la capture suivante.
