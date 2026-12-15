@@ -286,7 +286,7 @@ struct ActionPrincipale: ViewModifier {
     var actif = true
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, macOS 26.0, *) {
             content
                 .buttonStyle(.glassProminent)
                 .buttonSizing(.flexible)
@@ -304,7 +304,7 @@ struct ActionPrincipale: ViewModifier {
 /// écrasait : voir `SecondaryButtonStyle`.
 struct ActionSecondaire: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
+        if #available(iOS 26.0, macOS 26.0, *) {
             content
                 .buttonStyle(.glass)
                 .buttonSizing(.flexible)

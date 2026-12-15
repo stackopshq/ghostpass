@@ -327,6 +327,56 @@ ios:
       - apps/ios/TestResults/
     expire_in: 7 days
 
+# L'application Mac (`apps/ios/Mac`, cible GhostpassMac) : elle partage le modèle, les
+# services et le thème de l'iPhone, donc un changement fait pour l'iPhone peut la casser
+# sans toucher une ligne de `Mac/`. On la compile à chaque MR qui touche `apps/ios`.
+#
+# **Sans signature, et c'est voulu.** La version livrée est signée Developer ID et
+# notariée par `tools/macos/livrer.sh`, sur le poste qui détient le certificat
+# (docs/macos.md) ; ici on ne vérifie que la compilation.
+macos:
+  stage: verifier
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $MACOS_RUNNER != "true"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - apps/ios/**/*
+        - tools/ios/**/*
+        - tools/macos/**/*
+        - .gitlab-ci.yml
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - when: on_success
+  tags: [macos]
+  resource_group: ios-runner-macos
+  needs: [crypto]
+  variables:
+    GHOSTSUITE: $CI_PROJECT_DIR/ghostsuite
+  script:
+    - |
+      for outil in git xcodebuild xcrun xcodegen cargo; do
+        command -v "$outil" >/dev/null || { echo "$outil introuvable sur ce runner"; exit 1; }
+      done
+    - xcodebuild -version | sed -n 1p
+    - >-
+      git clone --depth 1
+      "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/stackopsplatform/products/ghostsuite/ghostsuite.git"
+      "$GHOSTSUITE"
+    - >-
+      "$(xcrun --find swift-format)" lint --strict -r
+      --configuration apps/ios/.swift-format
+      apps/ios/Mac apps/ios/MacAutoFill
+    # Le script ajoute lui-même les cibles Rust, Mac comprises (tranche macOS du XCFramework).
+    - ./tools/ios/build-xcframework.sh
+    - (cd apps/ios && xcodegen generate)
+    - >-
+      xcodebuild -project apps/ios/Ghostpass.xcodeproj -scheme GhostpassMac
+      -configuration Debug -destination "generic/platform=macOS"
+      CODE_SIGNING_ALLOWED=NO build -quiet
+
 # L'application Android, construite de bout en bout : le cœur Rust pour trois ABI, les
 # tests de contrat sur la JVM, un APK et un AAB de diffusion, et le contrôle d'autonomie
 # sur le paquet construit. Jusqu'ici rien ne compilait Android en CI : une régression ne
