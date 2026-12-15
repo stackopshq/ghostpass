@@ -87,7 +87,8 @@ def appel(methode: str, chemin: str, corps: dict | None = None) -> dict:
         headers={"Authorization": "Bearer " + _JETON["v"], "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        # API est une constante https ; `chemin` ne fait que la prolonger.
+        with urllib.request.urlopen(req, timeout=60) as r:  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             brut = r.read()
             return json.loads(brut) if brut else {}
     except urllib.error.HTTPError as e:

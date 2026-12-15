@@ -25,6 +25,7 @@ import pathlib
 import re
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -77,7 +78,10 @@ def envoyer_une_capture(jeu: str, f: pathlib.Path) -> None:
         req = urllib.request.Request(op["url"], data=morceau, method=op["method"])
         for h in op.get("requestHeaders") or []:
             req.add_header(h["name"], h["value"])
-        with urllib.request.urlopen(req, timeout=120):
+        # L'URL d'envoi vient de la réponse d'App Store Connect : https seulement.
+        if urllib.parse.urlsplit(req.full_url).scheme != "https":
+            raise SystemExit(f"URL d'envoi refusée : {req.full_url}")
+        with urllib.request.urlopen(req, timeout=120):  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
             pass
     appel(
         "PATCH",
