@@ -41,6 +41,32 @@ const suppressionSchema = z.object({
   totpCode: z.string().optional(),
 });
 
+const clesHybridesSchema = z.object({
+  encryptedPrivateKey: z.string().min(1),
+  publicKey: z.string().min(1),
+});
+
+/// Une clé publique hybride : `0x02 ‖ X25519 (32) ‖ ML-KEM-768 (1184)`.
+const MARQUE_HYBRIDE = 0x02;
+const LONGUEUR_HYBRIDE = 1 + 32 + 1184;
+
+/// Vrai si `nouvelle` est la version hybride de `actuelle` : même moitié X25519.
+///
+/// Le serveur ne peut pas vérifier la clé privée, chiffrée par l'USK. Il vérifie ce qu'il
+/// peut : que la moitié X25519, celle qui authentifie la personne auprès des autres membres,
+/// ne change pas. Une session volée ne peut donc pas substituer une identité, seulement
+/// ajouter une moitié ML-KEM ; et une clé déjà hybride ne revient pas en arrière.
+export function estLaVersionHybride(actuelle: string, nouvelle: string): boolean {
+  const avant = Buffer.from(actuelle, "base64");
+  const apres = Buffer.from(nouvelle, "base64");
+  return (
+    avant.length === 32 &&
+    apres.length === LONGUEUR_HYBRIDE &&
+    apres[0] === MARQUE_HYBRIDE &&
+    apres.subarray(1, 33).equals(avant)
+  );
+}
+
 /// Ce qui remplace l'adresse d'un compte supprimé dans `audit_log.target`.
 ///
 /// Un marqueur plutôt qu'une case vide, pour la même raison qui fait qu'on
@@ -68,6 +94,25 @@ export function registerAccountRoutes(app: FastifyInstance, db: DB): void {
       // routes `/api/admin/*` vérifient le rôle elles-mêmes.
       isInstanceAdmin: estAdminDeLInstance(u.email),
     };
+  });
+
+  /// Passage de la clé de partage au post-quantique (X25519 + ML-KEM-768).
+  ///
+  /// Le client génère la moitié ML-KEM, rechiffre sa clé privée par l'USK et envoie les
+  /// deux. La moitié X25519 doit rester la même : les Org Keys et accès d'urgence déjà
+  /// scellés pour cette personne s'ouvrent toujours, et les autres la reconnaissent.
+  app.put("/api/account/keys", { preHandler: authenticate }, async (req, reply) => {
+    const u = req.currentUser!;
+    const parsed = clesHybridesSchema.safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: "requête invalide" });
+    if (u.public_key === parsed.data.publicKey) return reply.code(204).send();
+    if (!estLaVersionHybride(u.public_key, parsed.data.publicKey))
+      return reply.code(409).send({
+        error: "la nouvelle clé doit être la version hybride de la clé actuelle",
+      });
+    await users.setSharingKeys(db, u.id, parsed.data.encryptedPrivateKey, parsed.data.publicKey);
+    await recordAudit(db, req, "account.keys.hybrid", { userId: u.id, actorEmail: u.email });
+    return reply.code(204).send();
   });
 
   /// Export : article 15 (accès) et 20 (portabilité).
