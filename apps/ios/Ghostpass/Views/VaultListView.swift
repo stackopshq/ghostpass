@@ -67,7 +67,7 @@ struct VaultListView: View {
             .foregroundStyle(Color.gpMuted)
             .fixedSize(horizontal: false, vertical: true)
             Button("Ouvrir les réglages") { remplissage.ouvrirLesReglages() }
-                .buttonStyle(SecondaryButtonStyle())
+                .actionSecondaire()
                 .accessibilityIdentifier("button.enableAutofill")
         }
         .glassCard()

@@ -143,14 +143,14 @@ struct EmergencyView: View {
                             await recharger()
                         }
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                     Button("Ouvrir maintenant") {
                         Task {
                             _ = await store.agirSurLUrgence(lien.id, action: "approve")
                             await recharger()
                         }
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                 }
             }
         }
@@ -191,7 +191,7 @@ struct EmergencyView: View {
                 Button("Ouvrir le coffre") {
                     Task { ouvert = await store.ouvrirLeCoffreDUrgence(lien.id) }
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .actionSecondaire()
                 .accessibilityIdentifier("button.openGrantorVault")
             } else {
                 switch lien.etat {
@@ -202,7 +202,7 @@ struct EmergencyView: View {
                             await recharger()
                         }
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                 case .accepted:
                     Text(
                         verbatim: String(
@@ -219,7 +219,7 @@ struct EmergencyView: View {
                             await recharger()
                         }
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                 case .requested:
                     if let ouverture = lien.ouverturePrevue() {
                         Text(

@@ -61,7 +61,7 @@ struct RecoveryKeyView: View {
             Button("Créer une clé de récupération") {
                 Task { cle = await store.createRecoveryKit() }
             }
-            .buttonStyle(PrimaryButtonStyle(enabled: !store.isBusy))
+            .actionPrincipale(actif: !store.isBusy)
             .disabled(store.isBusy)
             .accessibilityIdentifier("button.createRecovery")
 
@@ -104,7 +104,7 @@ struct RecoveryKeyView: View {
                     copiee ? "Copiée" : "Copier la clé",
                     systemImage: copiee ? "checkmark" : "doc.on.doc")
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .actionSecondaire()
             .accessibilityIdentifier("button.copyRecovery")
         }
         .animation(.snappy, value: copiee)

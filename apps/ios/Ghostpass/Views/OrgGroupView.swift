@@ -23,7 +23,7 @@ struct OrgGroupView: View {
                 sectionMembres
                 sectionCollections
                 Button("Supprimer ce groupe", role: .destructive) { aSupprimer = true }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                     .accessibilityIdentifier("button.deleteGroup")
             }
         }
