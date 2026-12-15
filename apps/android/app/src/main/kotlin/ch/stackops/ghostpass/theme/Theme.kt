@@ -1,9 +1,18 @@
 package ch.stackops.ghostpass.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -269,11 +278,42 @@ fun ThemeGhostPass(
     // On suit le réglage du système plutôt que d'imposer l'un des deux thèmes, comme sur le
     // web et sur iOS.
     val schema = if (sombre) SchemaSombre else SchemaClair
-    CompositionLocalProvider(LocalCouleurs provides couleurs) {
-        MaterialTheme(colorScheme = schema) {
-            Box(Modifier.semantics { testTagsAsResourceId = true }) { contenu() }
+    // Les icônes des barres système suivent le thème **de l'application**, pas celui de
+    // l'appareil : avec « Clair » choisi sur un téléphone en mode sombre, l'heure et la
+    // batterie restaient blanches sur fond blanc, donc invisibles.
+    val vue = LocalView.current
+    if (!vue.isInEditMode) {
+        SideEffect {
+            val fenetre = vue.context.activite()?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(fenetre, vue).apply {
+                isAppearanceLightStatusBars = !sombre
+                isAppearanceLightNavigationBars = !sombre
+            }
         }
     }
+    CompositionLocalProvider(LocalCouleurs provides couleurs) {
+        MaterialTheme(colorScheme = schema) {
+            // L'application dessine sous les barres système (obligatoire à partir
+            // d'Android 15, et demandé partout par `enableEdgeToEdge`). Le fond de la
+            // suite remplit donc la bande de la barre d'état et celle des gestes, et le
+            // contenu se tient entre les deux : sans cette marge, l'en-tête des écrans
+            // passait sous l'heure, et « Terminé » des réglages devenait intouchable.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(couleurs.base)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .semantics { testTagsAsResourceId = true },
+            ) { contenu() }
+        }
+    }
+}
+
+/** L'activité qui porte ce contexte, s'il y en a une, sous les enveloppes éventuelles. */
+private tailrec fun Context.activite(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.activite()
+    else -> null
 }
 
 /**

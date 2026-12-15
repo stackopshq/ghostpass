@@ -102,14 +102,16 @@ fun EcranDuPartageDUnSecret(modele: ModeleDuCoffre, surFermer: () -> Unit) {
                 Modifier.fillMaxWidth().padding(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                // Quatre pastilles de même largeur, qui remplissent la rangée : laissées à
+                // leur taille naturelle dans des cases égales, elles flottaient à gauche de
+                // leur case, et la plus longue passait sur deux lignes.
                 for ((valeur, libelle) in durees) {
-                    Box(Modifier.weight(1f)) {
-                        Pastilledechoix(
-                            texte = libelle,
-                            choisie = heures == valeur,
-                            identifiant = "chip.sendExpiry.$valeur",
-                        ) { heures = valeur }
-                    }
+                    Pastilledechoix(
+                        texte = libelle,
+                        choisie = heures == valeur,
+                        identifiant = "chip.sendExpiry.$valeur",
+                        modifier = Modifier.weight(1f),
+                    ) { heures = valeur }
                 }
             }
         }

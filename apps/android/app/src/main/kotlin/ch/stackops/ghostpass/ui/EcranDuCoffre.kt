@@ -673,12 +673,13 @@ internal fun Pastilledechoix(
     texte: String,
     choisie: Boolean,
     identifiant: String,
+    modifier: Modifier = Modifier,
     surClic: () -> Unit,
 ) {
     val couleurs = LocalCouleurs.current
     val forme = RoundedCornerShape(GP.rayon)
     Box(
-        Modifier
+        modifier
             .background(
                 if (choisie) couleurs.accent.copy(alpha = 0.9f) else couleurs.surface2,
                 forme,
@@ -686,12 +687,18 @@ internal fun Pastilledechoix(
             .border(1.dp, couleurs.bordure, forme)
             .clickable(onClick = surClic)
             .reperes(identifiant)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
+        // Une ligne, toujours : une pastille qui passe sur deux lignes devient plus haute
+        // que ses voisines, et la rangée se lit comme cassée (« 1 semaine » le faisait sur
+        // un téléphone de 411 dp).
         Text(
             texte,
             color = if (choisie) couleurs.surAccent else couleurs.encre,
             fontSize = 13.sp,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }
