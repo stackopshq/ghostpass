@@ -21,6 +21,9 @@ struct SendView: View {
     @State private var consultations = 1
     @State private var lien: URL?
     @State private var copie = false
+    /// Le champ du secret a-t-il le clavier ? Un `TextEditor` garde Retour pour le saut de
+    /// ligne : sans bouton au-dessus du clavier, rien ne permettait de le replier.
+    @FocusState private var saisieActive: Bool
 
     private var duree: [(Int, LocalizedStringKey)] {
         [(1, "1 heure"), (24, "1 jour"), (168, "1 semaine"), (720, "30 jours")]
@@ -38,6 +41,12 @@ struct SendView: View {
             .navigationTitle("Partager un secret")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Terminé") { saisieActive = false }
+                        .fontWeight(.semibold)
+                        .accessibilityIdentifier("button.keyboardDone")
+                }
                 ToolbarItem(placement: .cancellationAction) {
                     Button(lien == nil ? "Annuler" : "Terminé") { dismiss() }
                         .foregroundStyle(lien == nil ? Color.gpMuted : Color.gpAccentText)
@@ -81,6 +90,7 @@ struct SendView: View {
                     .scrollContentBackground(.hidden)
                     .foregroundStyle(Color.gpInk)
                     .padding(10)
+                    .focused($saisieActive)
                     .accessibilityIdentifier("field.sendSecret")
             }
 

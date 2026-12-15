@@ -167,9 +167,10 @@ final class AppStoreShots: XCTestCase {
         remplir(
             app, "field.sendSecret",
             francais ? "Code du local technique : 4821" : "Server room door code: 4821")
-        // Le clavier couvrirait la moitié de l'écran : l'écran le replie quand on fait
-        // défiler (`scrollDismissesKeyboard`), un glissement vers le bas suffit.
-        app.scrollViews.firstMatch.swipeDown()
+        // Le clavier couvrirait la moitié de l'écran : on le replie par le bouton posé
+        // au-dessus de lui. Un glissement vers le bas ne suffisait pas dans le simulateur.
+        let fini = app.buttons["button.keyboardDone"].firstMatch
+        if fini.waitForExistence(timeout: 5) { fini.tap() } else { app.scrollViews.firstMatch.swipeDown() }
         Thread.sleep(forTimeInterval: 1.5)
     }
 
