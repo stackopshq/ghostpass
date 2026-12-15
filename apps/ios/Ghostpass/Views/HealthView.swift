@@ -120,7 +120,7 @@ struct HealthView: View {
                         .foregroundStyle(Color.gpDanger)
                     }
                     Button("Vérifier les fuites") { Task { await verifier() } }
-                        .buttonStyle(SecondaryButtonStyle())
+                        .actionSecondaire()
                         .accessibilityIdentifier("button.checkBreaches")
                 }
                 .padding(14)

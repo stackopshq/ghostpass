@@ -106,7 +106,7 @@ struct OrgAdminView: View {
                     Divider().overlay(Color.gpBorder)
                 }
                 Button("Inviter quelqu'un") { invitation = true }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                     .padding(14)
                     .accessibilityIdentifier("button.inviteMember")
             }
@@ -180,7 +180,7 @@ struct OrgAdminView: View {
                     }
                 }
                 Button("Nouvelle collection") { nouvelleCollection = true }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                     .padding(14)
                     .accessibilityIdentifier("button.newCollection")
             }
@@ -223,7 +223,7 @@ struct OrgAdminView: View {
                     Divider().overlay(Color.gpBorder)
                 }
                 Button("Nouveau groupe") { nouveauGroupe = true }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                     .padding(14)
                     .accessibilityIdentifier("button.newGroup")
             }

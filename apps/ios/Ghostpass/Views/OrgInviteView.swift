@@ -79,7 +79,7 @@ struct OrgInviteView: View {
                             }
                         }
                     }
-                    .buttonStyle(PrimaryButtonStyle(enabled: emailValide && !store.isBusy))
+                    .actionPrincipale(actif: emailValide && !store.isBusy)
                     .disabled(!emailValide || store.isBusy)
                     .accessibilityIdentifier("button.confirmMember")
 

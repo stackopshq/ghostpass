@@ -96,9 +96,7 @@ struct ExportView: View {
             }
 
             Button("Préparer le fichier") { preparer() }
-                .buttonStyle(
-                    PrimaryButtonStyle(enabled: !motDePasse.isEmpty && !store.exportables.isEmpty)
-                )
+                .actionPrincipale(actif: !motDePasse.isEmpty && !store.exportables.isEmpty)
                 .disabled(motDePasse.isEmpty || store.exportables.isEmpty)
                 .accessibilityIdentifier("button.prepareExport")
         }

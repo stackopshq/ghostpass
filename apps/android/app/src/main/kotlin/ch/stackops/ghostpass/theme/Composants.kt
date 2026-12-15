@@ -21,6 +21,19 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.heading
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -78,10 +91,12 @@ fun Modifier.reperes(identifiant: String?, description: String? = null): Modifie
     )
 
 /**
- * Action principale : un bloc d'accent plein, pleine largeur, qui **rayonne**.
+ * Action principale : le bouton plein de Material 3, pleine largeur.
  *
- * Seule l'action disponible rayonne. Faire luire un bouton inerte reviendrait à appeler
- * l'œil vers ce sur quoi on ne peut pas appuyer.
+ * Le composant du système plutôt qu'un bloc dessiné : il porte l'ondulation au toucher,
+ * l'état désactivé, la hauteur minimale de 48 dp et le rôle de bouton pour TalkBack.
+ * Le halo néon est retiré : Material 3 marque l'action principale par le remplissage, et
+ * un éclat ajouté ne passe ni en mode clair ni en contraste élevé.
  */
 @Composable
 fun BoutonPrincipal(
@@ -92,40 +107,24 @@ fun BoutonPrincipal(
     description: String? = null,
     onClick: () -> Unit,
 ) {
-    val couleurs = LocalCouleurs.current
-    val interactions = remember { MutableInteractionSource() }
-    val presse by interactions.collectIsPressedAsState()
-    val forme = RoundedCornerShape(GP.rayon)
-    val opacite = if (actif) (if (presse) 0.8f else 1f) else 0.35f
-
-    Box(
-        Modifier
+    Button(
+        onClick = onClick,
+        enabled = actif && !occupe,
+        shape = RoundedCornerShape(GP.rayon),
+        contentPadding = PaddingValues(vertical = 14.dp, horizontal = 24.dp),
+        modifier = Modifier
             .fillMaxWidth()
-            .neon(if (actif) (if (presse) 0.5f else 0.85f) else 0f)
-            .background(couleurs.accent.copy(alpha = opacite), forme)
-            .clickable(
-                interactionSource = interactions,
-                indication = null,
-                enabled = actif && !occupe,
-                onClick = onClick,
-            )
-            .padding(vertical = 14.dp)
+            .heightIn(min = 48.dp)
             .reperes(identifiant, description),
-        contentAlignment = Alignment.Center,
     ) {
         if (occupe) {
             CircularProgressIndicator(
-                Modifier.padding(0.dp),
-                color = couleurs.surAccent,
+                Modifier.size(20.dp),
+                color = MaterialTheme.colorScheme.onPrimary,
                 strokeWidth = 2.dp,
             )
         } else {
-            Text(
-                texte,
-                color = couleurs.surAccent,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Text(texte, style = MaterialTheme.typography.labelLarge, fontSize = 16.sp)
         }
     }
 }
@@ -150,41 +149,29 @@ fun BoutonSecondaire(
     contenu: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val couleurs = LocalCouleurs.current
-    val interactions = remember { MutableInteractionSource() }
-    val presse by interactions.collectIsPressedAsState()
-    val forme = RoundedCornerShape(GP.rayon)
-
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .background(couleurs.surface2.copy(alpha = if (presse) 0.6f else 1f), forme)
-            .border(1.dp, couleurs.bordure, forme)
-            .clickable(
-                interactionSource = interactions,
-                indication = null,
-                enabled = actif,
-                onClick = onClick,
+    // Le bouton tonal de Material 3 : moins appuyé que le principal, plus présent qu'un
+    // lien. Le rôle décide de la couleur, ici plutôt qu'à chaque appel : côté iOS,
+    // « Supprimer ce groupe » portait un rôle destructif et s'affichait en bleu, parce
+    // qu'un style personnalisé écrase le rendu que le système donne au rôle.
+    val schema = MaterialTheme.colorScheme
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = actif,
+        shape = RoundedCornerShape(GP.rayon),
+        colors = if (destructif) {
+            ButtonDefaults.filledTonalButtonColors(
+                containerColor = schema.errorContainer,
+                contentColor = schema.onErrorContainer,
             )
-            .padding(vertical = 12.dp)
-            .reperes(identifiant, description),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (contenu != null) {
-            contenu()
         } else {
-            Text(
-                texte,
-                // Le rôle décide de la couleur. Le lire ici plutôt qu'à chaque appel corrige
-                // la classe entière, y compris les boutons qui n'existent pas encore : côté
-                // iOS, « Supprimer ce groupe » portait bien un rôle destructif et s'affichait
-                // en bleu, parce qu'un style personnalisé écrase le rendu que le système donne
-                // au rôle. Le défaut paraît juste à la lecture et faux à l'écran.
-                color = if (destructif) couleurs.danger else couleurs.accentTexte,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
+            ButtonDefaults.filledTonalButtonColors()
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .reperes(identifiant, description),
+    ) {
+        if (contenu != null) contenu() else Text(texte, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -195,43 +182,39 @@ fun LienDiscret(
     actif: Boolean = true,
     identifiant: String? = null,
     // Le placement appartient à l'appelant, pas au composant : un lien posé dans une carte
-    // et un lien posé en pleine page n'ont pas la même marge, et coder l'une des deux ici
-    // obligerait l'autre à la défaire.
+    // et un lien posé en pleine page n'ont pas la même marge.
     modifierExterne: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val couleurs = LocalCouleurs.current
-    Text(
-        texte,
-        color = if (actif) couleurs.accentTexte else couleurs.attenue,
-        fontSize = 13.sp,
-        modifier = modifierExterne
-            .clickable(enabled = actif, onClick = onClick)
-            .padding(top = 2.dp)
-            .reperes(identifiant),
-    )
+    // Le bouton texte de Material 3 : une zone de toucher de 48 dp, là où un texte
+    // cliquable n'offrait que la hauteur de sa ligne.
+    TextButton(
+        onClick = onClick,
+        enabled = actif,
+        contentPadding = PaddingValues(horizontal = 4.dp),
+        modifier = modifierExterne.reperes(identifiant),
+    ) { Text(texte, style = MaterialTheme.typography.labelLarge) }
 }
 
 /**
- * Intitulé de section : petites capitales espacées, comme sur le web et sur iOS.
+ * Intitulé de section : le sous-titre de liste de Material 3, en couleur primaire et en
+ * casse normale. Les petites capitales sont la façon d'iOS ; Android ne les emploie pas.
  */
 @Composable
 fun IntituleDeSection(texte: String) {
-    val couleurs = LocalCouleurs.current
     Text(
-        texte.uppercase(),
-        color = couleurs.attenue,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.6.sp,
+        texte,
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.semantics { heading() },
     )
 }
 
 /**
- * Un champ : son intitulé en petites capitales, puis la saisie sur surface creusée.
+ * Un champ : le champ à contour de Material 3, son intitulé en étiquette flottante.
  *
- * `TextFieldDefaults` est vidé de ses indicateurs : le soulignement de Material est
- * exactement ce qui trahirait un composant du système simplement recoloré (§10).
+ * L'étiquette reste visible pendant la saisie, ce qu'une invite seule ne fait pas : une
+ * fois le champ rempli, on sait encore ce qu'on a tapé et où.
  */
 @Composable
 fun ChampGhost(
@@ -243,84 +226,54 @@ fun ChampGhost(
     typeDeClavier: KeyboardType = KeyboardType.Text,
     onChange: (String) -> Unit,
 ) {
-    val couleurs = LocalCouleurs.current
-    Column(verticalArrangement = Arrangement.spacedBy(GP.ecartLibelle)) {
-        // Un intitulé vide **n'affiche rien**, plutôt qu'une ligne vide. Le cas se présente
-        // quand le champ vit déjà dans une section qui porte son nom : répéter « Mot de
-        // passe maître » juste au-dessus du champ du même nom fait lire deux réglages là
-        // où il n'y en a qu'un.
-        if (intitule.isNotBlank()) IntituleDeSection(intitule)
-        TextField(
-            value = valeur,
-            onValueChange = onChange,
-            singleLine = true,
-            visualTransformation =
-                if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(keyboardType = typeDeClavier),
-            placeholder = {
-                // Le gris par défaut disparaît sur nos surfaces : l'invite se pose à la
-                // teinte atténuée du thème, adoucie.
-                Text(invite, color = couleurs.attenue.copy(alpha = 0.7f), fontSize = 15.sp)
-            },
-            textStyle = LocalTextStyle.current.copy(color = couleurs.encre, fontSize = 15.sp),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = Color.Transparent,
-                unfocusedContainerColor = Color.Transparent,
-                disabledContainerColor = Color.Transparent,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                cursorColor = couleurs.accentTexte,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .champGhost()
-                .reperes(identifiant),
-        )
-    }
+    OutlinedTextField(
+        value = valeur,
+        onValueChange = onChange,
+        singleLine = true,
+        // Un intitulé vide n'affiche rien : le champ vit alors dans une section qui porte
+        // déjà son nom, et le répéter ferait lire deux réglages là où il n'y en a qu'un.
+        label = if (intitule.isNotBlank()) ({ Text(intitule) }) else null,
+        placeholder = { Text(invite) },
+        visualTransformation =
+            if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = typeDeClavier),
+        shape = RoundedCornerShape(GP.rayonChamp),
+        modifier = Modifier.fillMaxWidth().reperes(identifiant),
+    )
 }
 
 /** Une valeur qu'on montre sans pouvoir la modifier — le compte d'une session enregistrée. */
 @Composable
 fun ValeurFigee(intitule: String, valeur: String) {
-    val couleurs = LocalCouleurs.current
-    Column(verticalArrangement = Arrangement.spacedBy(GP.ecartLibelle)) {
-        IntituleDeSection(intitule)
-        Box(Modifier.fillMaxWidth().champGhost().padding(horizontal = 14.dp, vertical = 16.dp)) {
-            Text(valeur, color = couleurs.attenue, style = TextStyle(fontSize = 15.sp))
-        }
-    }
+    OutlinedTextField(
+        value = valeur,
+        onValueChange = {},
+        readOnly = true,
+        singleLine = true,
+        label = { Text(intitule) },
+        shape = RoundedCornerShape(GP.rayonChamp),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
-/**
- * La carte d'une section — le `GhostSection` d'iOS, sans son intitulé.
- *
- * Opacité 0,7 comme là-bas, et non les 0,65 de `carteDeVerre` : une section de réglages
- * porte des lignes séparées par des filets, et le fond doit y être un peu plus posé que
- * sous un formulaire. L'écart vient d'iOS, où les deux existent déjà.
- */
+/** La carte d'une section : la carte pleine de Material 3, sans bordure. */
 @Composable
 fun CarteDeSection(contenu: @Composable () -> Unit) {
-    val couleurs = LocalCouleurs.current
-    val forme = RoundedCornerShape(GP.rayonCarte)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .background(couleurs.surface.copy(alpha = 0.7f), forme)
-            .border(1.dp, couleurs.bordure, forme),
+    Card(
+        shape = RoundedCornerShape(GP.rayonCarte),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        modifier = Modifier.fillMaxWidth(),
     ) { contenu() }
 }
 
 /** Un filet de séparation entre deux lignes d'une même carte — le `GhostDivider` d'iOS. */
 @Composable
 fun FiletDeSection() {
-    val couleurs = LocalCouleurs.current
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 14.dp)
-            .height(1.dp)
-            .background(couleurs.bordure),
+    HorizontalDivider(
+        Modifier.padding(start = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
     )
 }
 
@@ -338,16 +291,15 @@ fun SectionGhost(
     note: String? = null,
     contenu: @Composable () -> Unit,
 ) {
-    val couleurs = LocalCouleurs.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (titre != null) IntituleDeSection(titre)
         CarteDeSection { contenu() }
         if (note != null) {
             Text(
                 note,
-                color = couleurs.attenue,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 2.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
     }
@@ -382,11 +334,9 @@ fun EcranGhost(
 }
 
 /**
- * La barre d'une feuille modale : une action à gauche, le titre au centre, une à droite.
- *
- * Android n'a pas de barre de navigation modale, et `TopAppBar` de Material en donnerait
- * une qui ne ressemble à rien d'autre dans le produit (§10). Celle-ci est faite des mêmes
- * boutons que le reste.
+ * La barre d'une feuille modale, comme celle d'un dialogue plein écran de Material 3 :
+ * l'action de retrait à gauche, le titre, l'action de validation à droite, en boutons
+ * texte.
  */
 @Composable
 fun BarreDeFeuille(
@@ -399,29 +349,26 @@ fun BarreDeFeuille(
     droiteActive: Boolean = true,
     surDroite: () -> Unit = {},
 ) {
-    val couleurs = LocalCouleurs.current
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.widthIn(max = 100.dp)) {
-            BoutonSecondaire(gauche, identifiant = identifiantGauche) { surGauche() }
+        TextButton(onClick = surGauche, modifier = Modifier.reperes(identifiantGauche)) {
+            Text(gauche)
         }
         Text(
             titre,
-            color = couleurs.encre,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
         )
         if (droite != null) {
-            Box(Modifier.widthIn(max = 100.dp)) {
-                BoutonSecondaire(
-                    texte = droite,
-                    actif = droiteActive,
-                    identifiant = identifiantDroite,
-                ) { surDroite() }
-            }
+            TextButton(
+                onClick = surDroite,
+                enabled = droiteActive,
+                modifier = Modifier.reperes(identifiantDroite),
+            ) { Text(droite) }
         }
     }
 }

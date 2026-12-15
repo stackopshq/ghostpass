@@ -122,11 +122,7 @@ struct SendView: View {
                         nom: tr("Secret partagé"))
                 }
             }
-            .buttonStyle(
-                PrimaryButtonStyle(
-                    enabled: !secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                        && !store.isBusy)
-            )
+            .actionPrincipale(actif: !secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !store.isBusy)
             .disabled(
                 secret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isBusy
             )
@@ -166,14 +162,14 @@ struct SendView: View {
                 Clipboard.copy(lien.absoluteString)
                 copie = true
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .actionPrincipale()
             .accessibilityIdentifier("button.copySend")
 
             ShareLink(item: lien) {
                 Text("Partager…")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .actionSecondaire()
 
             Label {
                 Text(

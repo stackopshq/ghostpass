@@ -57,7 +57,7 @@ struct EmergencyTakeoverView: View {
                             }
                         }
                     }
-                    .buttonStyle(PrimaryButtonStyle(enabled: valide && !store.isBusy))
+                    .actionPrincipale(actif: valide && !store.isBusy)
                     .disabled(!valide || store.isBusy)
                     .accessibilityIdentifier("button.confirmTakeover")
 

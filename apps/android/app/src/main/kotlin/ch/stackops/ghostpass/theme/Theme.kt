@@ -37,33 +37,15 @@ import androidx.compose.ui.unit.dp
  * Le néon n'est pas dans la couleur mais dans son rayonnement : deux halos superposés,
  * l'un serré et vif, l'autre large et discret. Voir [neon].
  *
- * **Ce fichier ne reprend pas seulement la palette, mais le langage visuel.** C'est la
- * règle §10 du brief, et elle vient d'un retour de Clara sur le portage Flutter de
- * GhostCal — « oh c'est moche comparé à l'app de ghostpass ». Reprendre les couleurs sans
- * les formes donne des composants Material simplement recolorés, et ça se voit
- * immédiatement : c'est le rayon des cartes, l'épaisseur du filet, la surface creusée des
- * champs et le halo des boutons qui font l'identité, pas le bleu.
+ * **Material 3 depuis décembre 2026** (demande de Kevin : suivre les guides d'Apple et de
+ * Google, comme GhostCal). La règle §10 du brief voulait qu'Android reprenne les formes
+ * d'iOS — cartes cerclées d'un filet, champs creusés, boutons qui rayonnent — pour éviter
+ * « des composants Material simplement recolorés ». Elle est levée : sur Android, ce sont
+ * les composants Material 3 qui se lisent comme natifs. L'identité tient au bleu de la
+ * marque, porté par un schéma complet, et au halo du fond et du logo.
  */
 
-// ─── Base sombre commune à la suite (Dracula) ───
-
-private val BaseSombre = Color(0xFF21222C)
-private val BaseClair = Color(0xFFF5F8FC)
-private val SurfaceSombre = Color(0xFF282A36)
-private val SurfaceClair = Color(0xFFFFFFFF)
-private val Surface2Sombre = Color(0xFF323445)
-private val Surface2Clair = Color(0xFFEEF3F9)
-private val EncreSombre = Color(0xFFF8F8F2)
-private val EncreClair = Color(0xFF0F1B2D)
-private val AttenueSombre = Color(0xFF8B9CC8)
-private val AttenueClair = Color(0xFF5B6B82)
-
 // ─── Teinte de marque : bleu néon ───
-
-private val AccentSombre = Color(0xFF2E7DFF)
-private val AccentClair = Color(0xFF1A4FCC)
-private val AccentTexteSombre = Color(0xFF7FB2FF)
-private val AccentTexteClair = Color(0xFF1A4FCC)
 
 /**
  * La teinte du halo. **Fixe** : un néon garde sa couleur, c'est ce qui le fait lire comme
@@ -71,8 +53,6 @@ private val AccentTexteClair = Color(0xFF1A4FCC)
  */
 val Neon = Color(0xFF2E7DFF)
 
-private val DangerSombre = Color(0xFFFF5555)
-private val DangerClair = Color(0xFFD11F45)
 private val SuccesSombre = Color(0xFF50FA7B)
 private val SuccesClair = Color(0xFF15803D)
 
@@ -97,20 +77,114 @@ val LocalCouleurs = staticCompositionLocalOf {
     couleursDe(sombre = true)
 }
 
-private fun couleursDe(sombre: Boolean) = CouleursGhost(
-    base = if (sombre) BaseSombre else BaseClair,
-    surface = if (sombre) SurfaceSombre else SurfaceClair,
-    surface2 = if (sombre) Surface2Sombre else Surface2Clair,
-    encre = if (sombre) EncreSombre else EncreClair,
-    attenue = if (sombre) AttenueSombre else AttenueClair,
-    accent = if (sombre) AccentSombre else AccentClair,
-    accentTexte = if (sombre) AccentTexteSombre else AccentTexteClair,
-    surAccent = Color.White,
-    bordure = if (sombre) Color.White.copy(alpha = 0.08f) else Color(0xFF0F172A).copy(alpha = 0.10f),
-    bordureForte = if (sombre) Color.White.copy(alpha = 0.16f) else Color(0xFF0F172A).copy(alpha = 0.16f),
-    danger = if (sombre) DangerSombre else DangerClair,
-    succes = if (sombre) SuccesSombre else SuccesClair,
-    sombre = sombre,
+/**
+ * Les couleurs de GhostPass, **tirées du schéma Material 3** plutôt que posées à la main.
+ *
+ * Un composant du système (dialogue, interrupteur, menu) lit le `MaterialTheme` ; nos
+ * composants lisaient `LocalCouleurs`. Deux sources donnaient deux bleus et deux gris côte à
+ * côte. Elles n'en font plus qu'une : chaque couleur nommée ici est un rôle du schéma.
+ */
+private fun couleursDe(sombre: Boolean): CouleursGhost {
+    val s = if (sombre) SchemaSombre else SchemaClair
+    return CouleursGhost(
+        base = s.background,
+        surface = s.surfaceContainerLow,
+        surface2 = s.surfaceContainerHighest,
+        encre = s.onSurface,
+        attenue = s.onSurfaceVariant,
+        accent = s.primary,
+        accentTexte = s.primary,
+        surAccent = s.onPrimary,
+        bordure = s.outlineVariant,
+        bordureForte = s.outline,
+        danger = s.error,
+        succes = if (sombre) SuccesSombre else SuccesClair,
+        sombre = sombre,
+    )
+}
+
+/**
+ * Le schéma Material 3 complet, généré depuis la teinte de marque `#2E7DFF`
+ * (material-color-utilities, `SchemeFidelity` : la variante qui garde la couleur source
+ * reconnaissable, là où `TonalSpot` la délave en gris-bleu). Les 36 rôles sont posés :
+ * un rôle oublié prend la valeur de base de Material, un violet qui n'est pas le nôtre.
+ */
+val SchemaClair = lightColorScheme(
+    primary = Color(0xFF0057C3),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF0F6EF0),
+    onPrimaryContainer = Color(0xFFFEFCFF),
+    inversePrimary = Color(0xFFAFC6FF),
+    secondary = Color(0xFF455D93),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFABC3FF),
+    onSecondaryContainer = Color(0xFF364F84),
+    tertiary = Color(0xFF994200),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFC05400),
+    onTertiaryContainer = Color(0xFFFFFBFF),
+    background = Color(0xFFFAF8FF),
+    onBackground = Color(0xFF191B23),
+    surface = Color(0xFFFAF8FF),
+    onSurface = Color(0xFF191B23),
+    surfaceVariant = Color(0xFFDEE2F3),
+    onSurfaceVariant = Color(0xFF424754),
+    surfaceTint = Color(0xFF0059C7),
+    inverseSurface = Color(0xFF2D3039),
+    inverseOnSurface = Color(0xFFEFF0FB),
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF93000A),
+    outline = Color(0xFF727786),
+    outlineVariant = Color(0xFFC2C6D7),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFFFAF8FF),
+    surfaceDim = Color(0xFFD8D9E4),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF2F3FE),
+    surfaceContainer = Color(0xFFECEDF8),
+    surfaceContainerHigh = Color(0xFFE6E7F3),
+    surfaceContainerHighest = Color(0xFFE1E2ED),
+)
+
+val SchemaSombre = darkColorScheme(
+    primary = Color(0xFFAFC6FF),
+    onPrimary = Color(0xFF002D6D),
+    primaryContainer = Color(0xFF528DFF),
+    onPrimaryContainer = Color(0xFF001841),
+    inversePrimary = Color(0xFF0059C7),
+    secondary = Color(0xFFAFC6FF),
+    onSecondary = Color(0xFF122E62),
+    secondaryContainer = Color(0xFF2C457A),
+    onSecondaryContainer = Color(0xFF9CB4F0),
+    tertiary = Color(0xFFFFB68F),
+    onTertiary = Color(0xFF542100),
+    tertiaryContainer = Color(0xFFE96C16),
+    onTertiaryContainer = Color(0xFF321100),
+    background = Color(0xFF10131B),
+    onBackground = Color(0xFFE1E2ED),
+    surface = Color(0xFF10131B),
+    onSurface = Color(0xFFE1E2ED),
+    surfaceVariant = Color(0xFF424754),
+    onSurfaceVariant = Color(0xFFC2C6D7),
+    surfaceTint = Color(0xFFAFC6FF),
+    inverseSurface = Color(0xFFE1E2ED),
+    inverseOnSurface = Color(0xFF2D3039),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF8C90A0),
+    outlineVariant = Color(0xFF424754),
+    scrim = Color(0xFF000000),
+    surfaceBright = Color(0xFF363941),
+    surfaceDim = Color(0xFF10131B),
+    surfaceContainerLowest = Color(0xFF0B0E15),
+    surfaceContainerLow = Color(0xFF191B23),
+    surfaceContainer = Color(0xFF1D1F27),
+    surfaceContainerHigh = Color(0xFF272A32),
+    surfaceContainerHighest = Color(0xFF32353D),
 )
 
 /**
@@ -142,7 +216,8 @@ object GP {
     val rayon: Dp = 12.dp
 
     /** `--radius-lg` : les cartes. */
-    val rayonCarte: Dp = 18.dp
+    // Material 3 : moyen (12) pour les commandes, grand (16) pour les cartes.
+    val rayonCarte: Dp = 16.dp
 
     val ecart: Dp = 12.dp
     val marge: Dp = 16.dp
@@ -193,25 +268,7 @@ fun ThemeGhostPass(
     val couleurs = couleursDe(sombre)
     // On suit le réglage du système plutôt que d'imposer l'un des deux thèmes, comme sur le
     // web et sur iOS.
-    val schema = if (sombre) {
-        darkColorScheme(
-            primary = couleurs.accent,
-            onPrimary = couleurs.surAccent,
-            background = couleurs.base,
-            surface = couleurs.surface,
-            onSurface = couleurs.encre,
-            error = couleurs.danger,
-        )
-    } else {
-        lightColorScheme(
-            primary = couleurs.accent,
-            onPrimary = couleurs.surAccent,
-            background = couleurs.base,
-            surface = couleurs.surface,
-            onSurface = couleurs.encre,
-            error = couleurs.danger,
-        )
-    }
+    val schema = if (sombre) SchemaSombre else SchemaClair
     CompositionLocalProvider(LocalCouleurs provides couleurs) {
         MaterialTheme(colorScheme = schema) {
             Box(Modifier.semantics { testTagsAsResourceId = true }) { contenu() }
@@ -230,16 +287,9 @@ fun ThemeGhostPass(
 @Composable
 fun FondGhost(modifier: Modifier = Modifier) {
     val couleurs = LocalCouleurs.current
-    val fond = if (couleurs.sombre) {
-        Brush.verticalGradient(
-            listOf(
-                Color(0xFF080D18), Color(0xFF0A1220),
-                Color(0xFF080F1A), Color(0xFF090A10),
-            ),
-        )
-    } else {
-        Brush.verticalGradient(listOf(couleurs.base, couleurs.base))
-    }
+    // La surface du schéma, et non un dégradé à part : la barre système, les feuilles et
+    // les dialogues se posent sur cette couleur, et un fond différent les détacherait.
+    val fond = Brush.verticalGradient(listOf(couleurs.base, couleurs.base))
     Box(modifier.fillMaxSize().background(fond)) {
         Box(
             Modifier
@@ -285,8 +335,8 @@ fun Modifier.carteDeVerre(marge: Dp = GP.margeCarte): Modifier {
     val couleurs = LocalCouleurs.current
     val forme = RoundedCornerShape(GP.rayonCarte)
     return this
-        .background(couleurs.surface.copy(alpha = 0.65f), forme)
-        .border(1.dp, couleurs.bordure, forme)
+        // Carte pleine de Material 3 : un conteneur de surface, sans bordure ni transparence.
+        .background(couleurs.surface, forme)
         .padding(marge)
 }
 

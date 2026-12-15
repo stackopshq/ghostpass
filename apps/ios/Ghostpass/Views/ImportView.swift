@@ -80,7 +80,7 @@ struct ImportView: View {
             .fixedSize(horizontal: false, vertical: true)
 
             Button("Choisir un fichier") { choix = true }
-                .buttonStyle(PrimaryButtonStyle(enabled: !store.isBusy))
+                .actionPrincipale(actif: !store.isBusy)
                 .disabled(store.isBusy)
                 .accessibilityIdentifier("button.pickCsv")
 
@@ -134,7 +134,7 @@ struct ImportView: View {
                     deposes = n
                 }
             }
-            .buttonStyle(PrimaryButtonStyle(enabled: !store.isBusy))
+            .actionPrincipale(actif: !store.isBusy)
             .disabled(store.isBusy)
             .accessibilityIdentifier("button.confirmImport")
         }

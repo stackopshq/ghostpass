@@ -45,14 +45,14 @@ struct BiometricOfferView: View {
                             store.acceptOfferedBiometrics()
                             dismiss()
                         }
-                        .buttonStyle(PrimaryButtonStyle(enabled: true))
+                        .actionPrincipale(actif: true)
                         .accessibilityIdentifier("button.acceptBiometric")
 
                         Button("Plus tard") {
                             store.declineBiometrics()
                             dismiss()
                         }
-                        .buttonStyle(SecondaryButtonStyle())
+                        .actionSecondaire()
                         .accessibilityIdentifier("button.laterBiometric")
                     }
                 }
