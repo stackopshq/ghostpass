@@ -118,8 +118,8 @@ test("candidateUrls garde les chemins de l'hôte exact avant de remonter au site
 import { logoDashboard } from "../src/services/icons.js";
 
 test("logoDashboard trouve la marque par le nom du site, sous-domaine compris", () => {
-  assert.match(logoDashboard("github.com") ?? "", /\/svg\/github\.svg$/);
-  assert.match(logoDashboard("gist.github.com") ?? "", /\/github\.svg$/);
+  assert.match(logoDashboard("github.com") ?? "", /\/png\/github\.png$/);
+  assert.match(logoDashboard("gist.github.com") ?? "", /\/github\.png$/);
   // Épinglé sur un commit : l'URL désigne le fichier indexé, pas `@main`.
   assert.match(logoDashboard("github.com") ?? "", /dashboard-icons@[0-9a-f]{40}\//);
 });
