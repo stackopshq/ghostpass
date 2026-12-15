@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Une extension de remplissage est sandboxée, comme son application hôte. Elle n'a
+	     besoin de rien d'autre que du groupe et du trousseau : elle ne parle pas au
+	     serveur, elle lit ce que l'application a déposé. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+
+	<!-- Le groupe de trousseau partagé, décidé dans docs/adr/0001 : l'extension lit le
+	     mot de passe maître rangé par l'application, sous la même protection. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)ch.stackops.ghostpass</string>
+	</array>
+
+	<!-- **Sa forme n'est pas celle d'iOS** : macOS exige le préfixe d'équipe là où iOS
+	     veut `group.…`. Une extension qui cherche au mauvais endroit ne dit rien — elle
+	     affiche un coffre vide. Voir `SharedStore.appGroup`, qui porte la même distinction
+	     côté code. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(TeamIdentifierPrefix)ch.stackops.ghostpass.coffre</string>
+	</array>
+
+	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
+	<true/>
+</dict>
+</plist>

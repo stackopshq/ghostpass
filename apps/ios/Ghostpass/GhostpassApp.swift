@@ -41,13 +41,20 @@ struct GhostpassApp: App {
 
         // Les barres de navigation gardent leurs teintes système, qui jurent avec la nuit
         // de la suite : on les aligne une fois pour toutes plutôt qu'écran par écran.
-        let barre = UINavigationBarAppearance()
-        barre.configureWithTransparentBackground()
-        barre.titleTextAttributes = [.foregroundColor: UIColor(Color.gpInk)]
-        barre.largeTitleTextAttributes = [.foregroundColor: UIColor(Color.gpInk)]
-        UINavigationBar.appearance().standardAppearance = barre
-        UINavigationBar.appearance().scrollEdgeAppearance = barre
-        UINavigationBar.appearance().compactAppearance = barre
+        //
+        // Rien de tel sur le Mac, et c'est voulu : la barre de titre d'une fenêtre
+        // appartient au système, qui la peint selon l'apparence choisie par son
+        // propriétaire. La repeindre serait prendre à l'utilisateur un réglage qui est le
+        // sien.
+        #if canImport(UIKit)
+            let barre = UINavigationBarAppearance()
+            barre.configureWithTransparentBackground()
+            barre.titleTextAttributes = [.foregroundColor: CouleurNative(Color.gpInk)]
+            barre.largeTitleTextAttributes = [.foregroundColor: CouleurNative(Color.gpInk)]
+            UINavigationBar.appearance().standardAppearance = barre
+            UINavigationBar.appearance().scrollEdgeAppearance = barre
+            UINavigationBar.appearance().compactAppearance = barre
+        #endif
     }
 
     @StateObject private var store = VaultStore()

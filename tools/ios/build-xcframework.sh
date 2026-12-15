@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Construit le cœur crypto en XCFramework consommable par Xcode, bindings Swift compris.
 #
+# Trois tranches : iPhone, simulateur iOS, et macOS — l'application Mac partage ce même
+# cœur, un XCFramework n'admettant qu'une tranche par plateforme.
+#
 # Sortie : apps/ios/GhostpassCrypto.xcframework + apps/ios/Generated/*.swift
 # Prérequis : macOS avec Xcode (pour `xcodebuild -create-xcframework` et `lipo`).
 #
@@ -31,7 +34,8 @@ BUILD="$ROOT/target"
 
 cd "$ROOT"
 
-for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios; do
+for target in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios \
+              aarch64-apple-darwin x86_64-apple-darwin; do
   rustup target add "$target" >/dev/null
   # `--lib` seulement : le binaire `uniffi-bindgen` est un outil d'hôte, il n'a
   # rien à faire dans une compilation croisée vers iOS.
@@ -46,6 +50,15 @@ lipo -create \
   "$BUILD/aarch64-apple-ios-sim/release/$LIB" \
   "$BUILD/x86_64-apple-ios/release/$LIB" \
   -output "$SIM/$LIB"
+
+# Même raison pour le Mac : l'application se distribue hors App Store, donc une seule
+# image pour les deux architectures — un Intel ne téléchargera pas une autre archive.
+MAC="$BUILD/macos"
+mkdir -p "$MAC"
+lipo -create \
+  "$BUILD/aarch64-apple-darwin/release/$LIB" \
+  "$BUILD/x86_64-apple-darwin/release/$LIB" \
+  -output "$MAC/$LIB"
 
 rm -rf "$OUT/Generated" "$OUT/Headers" "$OUT/GhostpassCrypto.xcframework"
 mkdir -p "$OUT/Generated" "$OUT/Headers"
@@ -62,6 +75,7 @@ mv "$OUT/Generated"/*.modulemap "$OUT/Headers/module.modulemap"
 xcodebuild -create-xcframework \
   -library "$BUILD/aarch64-apple-ios/release/$LIB" -headers "$OUT/Headers" \
   -library "$SIM/$LIB" -headers "$OUT/Headers" \
+  -library "$MAC/$LIB" -headers "$OUT/Headers" \
   -output "$OUT/GhostpassCrypto.xcframework"
 
 echo "XCFramework : $OUT/GhostpassCrypto.xcframework"
