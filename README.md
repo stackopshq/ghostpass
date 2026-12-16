@@ -92,6 +92,18 @@ Plaintext keys live inside the WebAssembly module and are never handed to
 JavaScript. The same Rust core is used, byte for byte, by the web app and the
 browser extension — so a review of the core covers both.
 
+## Where to use it
+
+The hosted service and the apps are listed on
+[ghostsuite.cloud/ghostpass](https://ghostsuite.cloud/ghostpass/):
+
+- **Web** — [pass.ghostsuite.cloud](https://pass.ghostsuite.cloud)
+- **Chrome** — [Chrome Web Store](https://chromewebstore.google.com/detail/ldeejocpdhefmmijcmaopompeieilipl)
+- **Firefox** — [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/ghostpass/)
+- **iPhone and iPad** — [App Store](https://apps.apple.com/app/id6815590169) (iOS 17+)
+- **Mac** — macOS 15+, Intel and Apple Silicon: download from [the product page](https://ghostsuite.cloud/ghostpass/)
+- **Android** — closed test on Google Play; testers welcome at contact@stackops.fr
+
 ## Run your own
 
 The whole product self-hosts, and that is not a footnote. If you would rather
@@ -183,6 +195,8 @@ cd apps/web-next && npx tsc --noEmit       # types
 | `crates/ghostpass-crypto-wasm` | Its WASM binding, shared by the web app and the extension |
 | `apps/server` | Fastify API — auth, vault, MFA, organisations, sharing |
 | `apps/web-next` | The web app (Next, static export, served by nginx) |
+| `apps/ios` | Native iOS app (Swift), calling the same Rust core through UniFFI |
+| `apps/android` | Native Android app (Kotlin, Compose) |
 | `docs/legal/` | Data processing agreement and terms |
 | [`docs/sso-mobile.md`](docs/sso-mobile.md) | Mobile SSO: the contract the iOS client calls, and why PKCE sits app↔server |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Layers, data flows, threat model |
@@ -192,7 +206,7 @@ The **browser extension** (Manifest V3, autofill) lives in `ghostpass-extension`
 
 ## Security
 
-Report a vulnerability to **contact@stackops.ch** — see
+Report a vulnerability to **contact@stackops.fr** — see
 [`/.well-known/security.txt`](apps/web-next/public/.well-known/security.txt).
 We acknowledge within 72 hours, keep you posted, and credit you if you want.
 
@@ -202,10 +216,11 @@ are being worked through in the open. Two of them were real leaks on the live
 instance, and both are closed: the log recorded the domain of every vault entry,
 and the favicon cache let one client infer another's vault by response time.
 
-Two known gaps remain, and they are written in our
-[DPA](docs/legal/dpa.md) rather than left out: the TOTP secret is stored
-unencrypted at rest, and internal database connections are not yet TLS. We would
-rather you learn that here than from someone else.
+One known gap remains, and it is written in our
+[DPA](docs/legal/dpa.md) rather than left out: internal database connections
+are not yet TLS. (The TOTP secret, listed here until recently, has been
+encrypted at rest since 2026-08-30 — AES-256-GCM, key kept outside the
+database.) We would rather you learn that here than from someone else.
 
 ## Contributing
 
