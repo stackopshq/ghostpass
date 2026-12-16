@@ -590,6 +590,13 @@ images:
       }
       if [ -n "${CI_COMMIT_TAG:-}" ]; then
         balises="sha-$SHORT ${CI_COMMIT_TAG#server-}"
+        # `release` suit la dernière version stable (server-vX.Y.Z, sans suffixe) :
+        # c'est l'étiquette que `podman auto-update` surveille en production
+        # (ghostsuite-ops). Une préversion n'y touche pas.
+        case "${CI_COMMIT_TAG#server-}" in
+          v[0-9]*.[0-9]*.[0-9]*-*) ;;
+          v[0-9]*.[0-9]*.[0-9]*) balises="$balises release" ;;
+        esac
       else
         balises="sha-$SHORT main"
       fi
