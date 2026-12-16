@@ -13,6 +13,16 @@ options:
   developmentLanguage: fr
   knownRegions: [fr, en, Base]
 
+# Les dépendances tierces. Une seule, et seulement pour le Mac : l'application iOS se
+# met à jour par l'App Store, qui n'a besoin de rien.
+packages:
+  # Épinglée à une version exacte, pas à une borne : le cadriciel qui remplace le binaire
+  # de l'application est le dernier endroit où l'on veut qu'une résolution de paquet
+  # décide seule de ce qui est embarqué. C'est la version qu'emploie GhostCal macOS.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.9.6
+
 settings:
   base:
     SWIFT_VERSION: "5.9"
@@ -158,6 +168,120 @@ targets:
           Face ID déverrouille votre coffre pour remplir vos identifiants.
         OTHER_LDFLAGS: -lc++
 
+  # L'application Mac : même code, autre plateforme.
+  #
+  # Elle vit dans ce projet-ci plutôt que dans le sien, parce qu'elle partage tout —
+  # modèle, services, vues et thème. Un second projet aurait demandé de choisir, pour
+  # chaque fichier, lequel des deux le possède.
+  #
+  # Elle se distribue hors App Store, signée Developer ID et notariée, et se met à jour
+  # par Sparkle, comme GhostCal.
+  GhostpassMac:
+    type: application
+    platform: macOS
+    # 15.0 et non 14.0 : `ASOneTimeCodeCredentialIdentity` — l'inscription des codes à
+    # usage unique auprès du système, que l'extension de remplissage publie — n'existe pas
+    # avant. Reculer à 14 demanderait de retirer cette fonction du Mac, alors qu'un Mac
+    # sous 14 ne reçoit plus de correctifs de sécurité.
+    deploymentTarget: "15.0"
+    sources:
+      # Ce qui se partage : le modèle, les services, le thème, les ressources. Pas les
+      # vues — `Ghostpass/Views` est l'interface d'un téléphone, faite de piles d'écrans
+      # et de feuilles modales. Une fenêtre de Mac veut trois colonnes, des menus et des
+      # raccourcis : c'est ce que contient `Mac/`.
+      - path: Ghostpass/Model
+      - path: Ghostpass/Services
+      - path: Ghostpass/Theme
+      - path: Ghostpass/Resources
+      - path: Ghostpass/Assets.xcassets
+      - path: Ghostpass/InfoPlist.xcstrings
+      - path: Ghostpass/PrivacyInfo.xcprivacy
+      - path: Generated
+      - path: Mac
+        excludes: ["Info.plist", "GhostpassMac.entitlements"]
+    dependencies:
+      - framework: GhostpassCrypto.xcframework
+        embed: false
+      - package: Sparkle
+      # L'extension vit dans le paquet de l'application : c'est ainsi que le système la
+      # découvre. Compilée sans être embarquée, elle n'existerait pour personne.
+      - target: GhostpassAutoFillMac
+    settings:
+      base:
+        # Le même identifiant que l'application iOS : c'est le même produit, et
+        # l'identifiant est déclaré « universel » chez Apple. Un identifiant distinct
+        # aurait demandé un second App ID, un second profil, et deux fiches à tenir.
+        PRODUCT_BUNDLE_IDENTIFIER: ch.stackops.ghostpass
+        CODE_SIGN_ENTITLEMENTS: Mac/GhostpassMac.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Mac/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: GhostPass
+        # La notarisation l'exige, et Gatekeeper refuse l'application sans lui.
+        ENABLE_HARDENED_RUNTIME: YES
+        # Le texte que macOS affiche en demandant Touch ID. Sans lui, la demande est
+        # refusée par le système avant d'atteindre l'utilisateur.
+        INFOPLIST_KEY_NSFaceIDUsageDescription: >-
+          Touch ID déverrouille votre coffre sans ressaisir le mot de passe maître.
+        # Une application Mac n'a pas d'écran de lancement, mais elle a une mention de
+        # droits : elle paraît dans « À propos », que l'on n'écrit nulle part ailleurs.
+        INFOPLIST_KEY_NSHumanReadableCopyright: >-
+          © 2026 StackOps. Chiffré de bout en bout, sur votre appareil.
+        # La version du Mac suit la sienne, pas celle de l'iPhone : les deux produits se
+        # livrent par des chemins différents, à des rythmes différents, et faire croire
+        # qu'une 1.0.1 de Mac est la 1.0.1 de l'App Store décrirait mal les deux.
+        MARKETING_VERSION: "1.0.1"
+        CURRENT_PROJECT_VERSION: "2"
+      configs:
+        # Seulement en Release : une compilation de poste signe à l'identité ad hoc, et
+        # exiger un profil là l'empêcherait de démarrer.
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: GhostPass Mac Developer ID
+
+  # Le remplissage automatique sur un Mac.
+  #
+  # Depuis macOS 14, Safari et les navigateurs qui passent par le système vont chercher
+  # les identifiants auprès des fournisseurs déclarés, comme sur un iPhone. Sans cette
+  # cible, GhostPass ne paraît nulle part dans Réglages Système › Mots de passe.
+  #
+  # Elle partage `AutoFillStore` avec l'extension iOS — il ne dépend d'aucun cadriciel
+  # d'interface — mais pas sa vue : `AutoFillView` est une pile d'écrans de téléphone.
+  GhostpassAutoFillMac:
+    type: app-extension
+    platform: macOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Ghostpass/Model
+      - path: Ghostpass/Services
+      - path: Ghostpass/Theme
+      - path: Ghostpass/Resources
+      - path: Ghostpass/Assets.xcassets
+      - path: Ghostpass/PrivacyInfo.xcprivacy
+      - path: Generated
+      - path: GhostpassAutoFill/AutoFillStore.swift
+      - path: MacAutoFill
+        excludes: ["Info.plist", "GhostpassAutoFillMac.entitlements"]
+    dependencies:
+      - framework: GhostpassCrypto.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ch.stackops.ghostpass.autofill
+        CODE_SIGN_ENTITLEMENTS: MacAutoFill/GhostpassAutoFillMac.entitlements
+        # Désactivé : le dictionnaire `NSExtension` ne se décrit pas en réglages de
+        # compilation, et le fichier doit donc être écrit à la main.
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: MacAutoFill/Info.plist
+        ENABLE_HARDENED_RUNTIME: YES
+        OTHER_LDFLAGS: -lc++
+        # Les mêmes que l'application qui l'embarque : une extension dont la version
+        # diverge fait échouer la validation du paquet.
+        MARKETING_VERSION: "1.0.1"
+        CURRENT_PROJECT_VERSION: "2"
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: GhostPass AutoFill Mac Developer ID
+
   # Tests de contrat : la couture JSON serveur ↔ cœur Rust ↔ types Swift.
   # Ni réseau ni interface — ils tournent en quelques secondes.
   GhostpassTests:
@@ -190,6 +314,10 @@ targets:
         TEST_TARGET_NAME: Ghostpass
 
 schemes:
+  GhostpassMac:
+    build:
+      targets:
+        GhostpassMac: all
   Ghostpass:
     build:
       targets:

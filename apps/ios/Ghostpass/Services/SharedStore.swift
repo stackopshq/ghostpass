@@ -23,7 +23,21 @@ enum SharedStore {
     /// were found ». La première moitié fait croire à une panne de réseau — les serveurs
     /// d'Apple répondaient — et la seconde à un défaut de profil, alors que le profil ne
     /// pouvait pas naître tant que l'habilitation ne se provisionnait pas.
-    static let appGroup = "group.ch.stackops.ghostpass.coffre"
+    ///
+    /// **Sa forme change avec la plateforme.** macOS exige le préfixe d'équipe là où iOS
+    /// veut `group.…`, et c'est le genre d'écart qui ne se voit pas : le conteneur n'est
+    /// pas refusé, il est simplement introuvable, `containerURL` rend `nil`, et chacun
+    /// travaille dans son coin — l'application dépose un coffre que l'extension ne voit
+    /// jamais, et l'extension affiche « aucun identifiant » sur tous les sites.
+    ///
+    /// Le préfixe est écrit ici parce qu'il n'existe pas d'API pour le lire : les
+    /// `.entitlements` l'obtiennent de `$(TeamIdentifierPrefix)`, que seule la compilation
+    /// sait développer.
+    #if os(macOS)
+        static let appGroup = "9WHCJ5W7S6.ch.stackops.ghostpass.coffre"
+    #else
+        static let appGroup = "group.ch.stackops.ghostpass.coffre"
+    #endif
 
     /// Racine partagée, ou le conteneur privé de l'application si le groupe n'est pas
     /// disponible — sans entitlement, l'application continue de fonctionner seule, et

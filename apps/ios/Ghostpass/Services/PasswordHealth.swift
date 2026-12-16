@@ -22,10 +22,17 @@ enum PasswordHealth {
             }
         }
 
+        /// Quatre couleurs de feu : rouge, orange, jaune, vert.
+        ///
+        /// Le bleu d'accent occupait le niveau moyen ; il ne dit rien d'une force, parce
+        /// que c'est la couleur de tout ce sur quoi on clique. Une échelle se lit quand
+        /// ses teintes se suivent, et celles-ci se suivent partout ailleurs — sur un feu,
+        /// sur un tableau de bord de voiture.
         var couleur: Color {
             switch niveau {
-            case 0, 1: return .gpDanger
-            case 2: return .gpAccentText
+            case 0: return .gpDanger
+            case 1: return .gpWarning
+            case 2: return .gpCaution
             default: return .gpSuccess
             }
         }

@@ -608,9 +608,7 @@ final class VaultStore: ObservableObject {
             }
         }
         guard !partages.isEmpty else { return }
-        entries = (entries + partages).sorted {
-            $0.item.name.localizedCaseInsensitiveCompare($1.item.name) == .orderedAscending
-        }
+        fusionner(partages)
     }
 
     private func chargerLesCoffresDEquipe() async {
@@ -662,8 +660,27 @@ final class VaultStore: ObservableObject {
         TeamCache.save(aDeposer)
 
         guard !partages.isEmpty else { return }
-        entries = (entries + partages).sorted {
-            $0.item.name.localizedCaseInsensitiveCompare($1.item.name) == .orderedAscending
+        fusionner(partages)
+    }
+
+    /// Ajoute des éléments d'équipe à la liste **sans jamais en doubler un**.
+    ///
+    /// Les deux chemins qui les apportent — la copie locale puis le serveur — ajoutaient
+    /// chacun à `entries`. Deux `refresh()` qui se chevauchent, ce qu'une fenêtre de Mac
+    /// provoque sans peine (l'ouverture, le réessai hors ligne, un menu), déposaient donc
+    /// la même ligne deux fois. Dans une liste, deux lignes de même identité sont **une
+    /// seule** sélection : en choisir une les éclairait toutes, et la fiche de droite
+    /// n'avait aucun moyen de savoir laquelle on visait.
+    ///
+    /// Le tri porte sur le nom puis sur l'identité : deux éléments homonymes gardent
+    /// sinon un ordre qui change à chaque lecture, et la sélection saute d'une ligne à
+    /// l'autre sous le curseur.
+    private func fusionner(_ partages: [VaultEntry]) {
+        var parIdentite: [String: VaultEntry] = [:]
+        for entree in entries + partages { parIdentite[entree.id] = entree }
+        entries = parIdentite.values.sorted {
+            let ordre = $0.item.name.localizedCaseInsensitiveCompare($1.item.name)
+            return ordre == .orderedSame ? $0.id < $1.id : ordre == .orderedAscending
         }
     }
 

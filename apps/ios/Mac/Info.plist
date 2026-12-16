@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Comme celui d'iOS, ce fichier ne porte que ce que `GENERATE_INFOPLIST_FILE` ne sait pas
+  exprimer, plus les clés de Sparkle — qu'on pose ici parce qu'elles vont ensemble et
+  qu'une seule manquante suffit à casser la mise à jour sans le dire.
+-->
+<plist version="1.0">
+<dict>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>ch.stackops.ghostpass.otpauth</string>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>otpauth</string>
+      </array>
+    </dict>
+  </array>
+
+  <!-- Sparkle, et la clé sans laquelle aucune mise à jour ne s'installe.
+
+       L'application est sandboxée ; Sparkle doit alors passer par son
+       `Installer.xpc`, qui travaille hors de la sandbox pour remplacer un paquet dans
+       /Applications. Sans cette clé, Sparkle lance l'installateur directement, la
+       sandbox refuse, et l'utilisateur lit « An error occurred while launching the
+       installer. » — GhostCal a vécu cela, et la panne ne s'est vue qu'à la première
+       entrée d'appcast réellement publiée. Voir ghostcal, commit a421269. -->
+  <key>SUEnableInstallerLauncherService</key>
+  <true/>
+
+  <!-- Le flux des versions. Il est servi par le site, à côté de l'image disque. -->
+  <key>SUFeedURL</key>
+  <string>https://ghostsuite.cloud/ghostpass/appcast.xml</string>
+
+  <!-- La clé publique EdDSA qui authentifie l'appcast. Sa moitié privée vit dans OpenBao,
+       sous `kv/ghostpass/sparkle`, et jamais dans ce dépôt ; elle est aussi dans le
+       trousseau de la machine qui signe, sous le compte `ghostpass`.
+
+       C'est **une paire propre à GhostPass**, et non celle de GhostCal : l'outil de
+       Sparkle propose d'en partager une entre toutes les applications d'une maison, ce
+       qui ferait d'une seule fuite le droit de pousser un binaire aux deux produits.
+
+       Elle ne remplace pas le certificat Developer ID : celui-ci dit qui a produit
+       l'application, celle-ci dit que ce flux-ci vient bien de nous. -->
+  <key>SUPublicEDKey</key>
+  <string>6PYH71pPRv4ImryoeU+w0/4X7l5OfdLmX2bVaoGBneI=</string>
+
+  <!-- Vérifier **et proposer**, jamais installer tout seul. Une application qui vend la
+       confidentialité et qui remplace son propre binaire sans qu'on ait rien demandé
+       envoie un drôle de message, et plus personne ne sait quelle version tourne. Les
+       mêmes trois réglages que GhostCal. -->
+  <key>SUEnableAutomaticChecks</key>
+  <true/>
+  <key>SUAutomaticallyUpdate</key>
+  <false/>
+  <!-- Une fois par jour, pas à chaque ouverture : le flux ne bouge qu'aux versions. -->
+  <key>SUScheduledCheckInterval</key>
+  <integer>86400</integer>
+</dict>
+</plist>
