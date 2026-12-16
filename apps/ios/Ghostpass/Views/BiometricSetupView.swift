@@ -59,7 +59,7 @@ struct BiometricSetupView: View {
                     if store.enableBiometrics(password: password) { dismiss() }
                     password = ""
                 }
-                .buttonStyle(PrimaryButtonStyle(enabled: !password.isEmpty))
+                .actionPrincipale(actif: !password.isEmpty)
                 .disabled(password.isEmpty)
                 .accessibilityIdentifier("button.confirmBiometric")
             }

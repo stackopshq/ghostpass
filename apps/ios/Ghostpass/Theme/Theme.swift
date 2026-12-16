@@ -50,31 +50,59 @@ extension Color {
     static let gpDanger = adaptative(sombre: 0xFF5555, clair: 0xD11F45)
     static let gpSuccess = adaptative(sombre: 0x50FA7B, clair: 0x15803D)
 
+    /// Les deux degrés entre « rien à signaler » et « danger ».
+    ///
+    /// Quatre couleurs de feu plutôt que deux : un coffre n'a pas deux états mais une
+    /// pente, et « à surveiller » n'est pas « à corriger tout de suite ». Elles ne servent
+    /// qu'à ça — ni accent, ni décor — pour que l'orange veuille dire la même chose
+    /// partout où il paraît.
+    static let gpWarning = adaptative(sombre: 0xFFB86C, clair: 0xB45309)
+    static let gpCaution = adaptative(sombre: 0xF1FA8C, clair: 0xA16207)
+
     /// Une teinte fixe, en hexadécimal. Sert aux couleurs qui ne dépendent pas du thème :
     /// les pastilles d'initiale, dont la palette est partagée avec la web app.
     init(rgb: Int) {
-        self.init(UIColor(rgb: rgb, alpha: 1))
+        self.init(CouleurNative(rgb: rgb, alpha: 1))
     }
 
     private static func adaptative(sombre: Int, clair: Int) -> Color {
-        Color(
-            UIColor { traits in
-                UIColor(rgb: traits.userInterfaceStyle == .dark ? sombre : clair, alpha: 1)
-            })
+        adaptativeAlpha(sombre: (sombre, 1), clair: (clair, 1))
     }
 
+    /// La même couleur dans les deux thèmes, résolue par le système au moment de peindre.
+    ///
+    /// Les deux plateformes savent le faire, et aucune des deux ne le dit pareil : iOS
+    /// donne les `traits` de l'environnement, macOS l'apparence effective de la vue. Le
+    /// reste du thème ignore cette différence — il demande une couleur, il en reçoit une.
     private static func adaptativeAlpha(
         sombre: (Int, CGFloat), clair: (Int, CGFloat)
     ) -> Color {
-        Color(
-            UIColor { traits in
-                let (rgb, alpha) = traits.userInterfaceStyle == .dark ? sombre : clair
-                return UIColor(rgb: rgb, alpha: alpha)
-            })
+        #if canImport(UIKit)
+            return Color(
+                CouleurNative { traits in
+                    let (rgb, alpha) = traits.userInterfaceStyle == .dark ? sombre : clair
+                    return CouleurNative(rgb: rgb, alpha: alpha)
+                })
+        #else
+            return Color(
+                CouleurNative(name: nil) { apparence in
+                    let nuit = apparence.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                    let (rgb, alpha) = nuit ? sombre : clair
+                    return CouleurNative(rgb: rgb, alpha: alpha)
+                })
+        #endif
     }
 }
 
-extension UIColor {
+/// La couleur du système, sous le nom qu'elle porte ici. `UIColor` et `NSColor` partagent
+/// le constructeur qui nous sert ; seule leur façon de suivre le thème diffère.
+#if canImport(UIKit)
+    typealias CouleurNative = UIColor
+#else
+    typealias CouleurNative = NSColor
+#endif
+
+extension CouleurNative {
     fileprivate convenience init(rgb: Int, alpha: CGFloat) {
         self.init(
             red: CGFloat((rgb >> 16) & 0xFF) / 255,
@@ -173,14 +201,18 @@ struct GlassCard: ViewModifier {
     var padding: CGFloat = GP.paddingCard
 
     func body(content: Content) -> some View {
+        // Apple (Materials) : pas de Liquid Glass dans la couche de contenu, et un matériau
+        // standard plutôt qu'une teinte posée dessus. Le matériau suit de lui-même le mode
+        // sombre, « Réduire la transparence » et « Augmenter le contraste » ; une couleur
+        // semi-opaque et un filet dessinés à la main ne le font pas. Comme GhostCal.
         content
             .padding(padding)
-            .background(Color.gpSurface.opacity(0.65), in: rect)
-            .overlay(rect.strokeBorder(Color.gpBorder, lineWidth: 1))
-            .background(.ultraThinMaterial, in: rect)
+            .background(.thinMaterial, in: rect)
     }
 
-    private var rect: RoundedRectangle { RoundedRectangle(cornerRadius: GP.radiusCard) }
+    private var rect: RoundedRectangle {
+        RoundedRectangle(cornerRadius: GP.radiusCard, style: .continuous)
+    }
 }
 
 extension View {
@@ -244,6 +276,54 @@ struct SecondaryButtonStyle: ButtonStyle {
 }
 
 /// Champ de saisie : surface creusée, bordure discrète, texte au repos lisible.
+/// Le bouton principal d'un écran : le style du système, qui prend le Liquid Glass sur iOS 26.
+///
+/// Sur iOS 26, `glassProminent` teinté de l'accent, comme GhostCal : le verre réagit au
+/// toucher, suit « Réduire la transparence » et s'estompe de lui-même quand le bouton est
+/// désactivé. Avant iOS 26 il n'y a pas de verre à adopter : le style de GhostPass reste.
+/// `actif` ne sert qu'à ce repli ; l'état réel vient de `.disabled`, posé par l'appelant.
+struct ActionPrincipale: ViewModifier {
+    var actif = true
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            content
+                .buttonStyle(.glassProminent)
+                .buttonSizing(.flexible)
+                .controlSize(.large)
+                .tint(.gpAccent)
+        } else {
+            content.buttonStyle(PrimaryButtonStyle(enabled: actif))
+        }
+    }
+}
+
+/// Le bouton secondaire : le verre clair d'iOS 26, le style de GhostPass avant.
+///
+/// Le rôle destructif est rendu par le système (texte rouge), ce qu'un style personnalisé
+/// écrasait : voir `SecondaryButtonStyle`.
+struct ActionSecondaire: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, macOS 26.0, *) {
+            content
+                .buttonStyle(.glass)
+                .buttonSizing(.flexible)
+                .controlSize(.large)
+                .tint(.gpAccentText)
+        } else {
+            content.buttonStyle(SecondaryButtonStyle())
+        }
+    }
+}
+
+extension View {
+    func actionPrincipale(actif: Bool = true) -> some View {
+        modifier(ActionPrincipale(actif: actif))
+    }
+
+    func actionSecondaire() -> some View { modifier(ActionSecondaire()) }
+}
+
 struct GhostFieldStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
@@ -305,14 +385,11 @@ struct GhostSection<Contenu: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let titre { Text(titre).sectionLabel() }
+            // Le même matériau que les cartes, sans filet : voir `GlassCard`.
             VStack(spacing: 0) { contenu() }
                 .background(
-                    Color.gpSurface.opacity(0.7),
-                    in: RoundedRectangle(cornerRadius: GP.radiusCard)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: GP.radiusCard)
-                        .strokeBorder(Color.gpBorder, lineWidth: 1))
+                    .thinMaterial,
+                    in: RoundedRectangle(cornerRadius: GP.radiusCard, style: .continuous))
             if let note {
                 Text(note)
                     .font(.caption)
@@ -326,10 +403,8 @@ struct GhostSection<Contenu: View>: View {
 /// Un filet de séparation entre deux lignes d'une même carte.
 struct GhostDivider: View {
     var body: some View {
-        Rectangle()
-            .fill(Color.gpBorder)
-            .frame(height: 1)
-            .padding(.leading, 14)
+        // Le séparateur du système : sa couleur et son épaisseur suivent le contraste choisi.
+        Divider().padding(.leading, 14)
     }
 }
 
@@ -384,10 +459,14 @@ struct GhostIconButton: View {
 
     var body: some View {
         Button(action: action) {
+            // 44 points de zone de toucher, le minimum d'Apple (HIG, Accessibility), pour
+            // une icône qui en dessine 30. La marge négative garde la place qu'elle occupait
+            // dans la ligne : seule la zone sensible grandit.
             Image(systemName: systemImage)
                 .font(.system(size: 16, weight: .medium))
-                .frame(width: 30, height: 30)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
+                .padding(-7)
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.gpAccentText)

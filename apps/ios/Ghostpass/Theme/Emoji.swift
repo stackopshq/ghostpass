@@ -1,5 +1,5 @@
 import CoreText
-import UIKit
+import Foundation
 
 /// Un emoji que le système ne sait peut-être pas dessiner.
 ///

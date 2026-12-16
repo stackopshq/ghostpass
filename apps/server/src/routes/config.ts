@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { DB } from "../db/database.js";
+import { amorcageEnAttente } from "../services/amorcage.js";
 import { inscriptionOuverte } from "../services/inscription.js";
 
 /**
@@ -36,6 +37,10 @@ export function registerConfigRoutes(app: FastifyInstance, db: DB): void {
   // fermée, plutôt que de la proposer et de la refuser après la saisie.
   app.get("/api/config", async () => ({
     privacyUrl: privacyUrl(),
-    registration: (await inscriptionOuverte(db)) ? "open" : "closed",
+    // Pendant l'amorçage, « fermée » : seul le porteur du lien d'activation peut s'inscrire,
+    // et lui passe outre. Les clients mobiles et l'extension ne connaissent que open/closed :
+    // une troisième valeur les casserait pour rien.
+    registration:
+      (await amorcageEnAttente(db)) === null && (await inscriptionOuverte(db)) ? "open" : "closed",
   }));
 }

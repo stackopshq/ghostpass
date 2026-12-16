@@ -169,13 +169,13 @@ struct OrganizationsView: View {
                         }
                     }
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .actionSecondaire()
                 .accessibilityIdentifier("button.joinOrg")
             case .active:
                 Button("Ouvrir le coffre") {
                     Task { ouvert = await store.ouvrirLOrganisation(organisation) }
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .actionSecondaire()
                 .accessibilityIdentifier("button.openOrg")
             case .revoked:
                 EmptyView()

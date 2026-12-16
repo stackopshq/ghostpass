@@ -275,7 +275,7 @@ struct UnlockView: View {
                         Text("Se connecter")
                     }
                 }
-                .buttonStyle(PrimaryButtonStyle(enabled: !store.isBusy && !password.isEmpty))
+                .actionPrincipale(actif: !store.isBusy && !password.isEmpty)
                 .disabled(store.isBusy || password.isEmpty)
                 .accessibilityIdentifier("button.submit")
 
@@ -297,7 +297,7 @@ struct UnlockView: View {
                             .frame(maxWidth: .infinity)
                     }
                     .accessibilityLabel("Déverrouiller avec \(store.biometryLabel)")
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                     .disabled(store.isBusy)
                     .accessibilityIdentifier("button.biometric")
                 }
@@ -312,7 +312,7 @@ struct UnlockView: View {
                     Button("Se connecter avec le SSO") {
                         Task { await connecterParSSO() }
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                     .disabled(store.isBusy)
                     .accessibilityIdentifier("button.sso")
                 }

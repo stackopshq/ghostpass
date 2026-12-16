@@ -296,8 +296,12 @@ export function logoDashboard(domain: string): string | null {
   for (const c of candidats) {
     const nom = INDEX_DASHBOARD.alias[cleAlias(c)];
     const base = nom ? INDEX_DASHBOARD.icones[nom] : undefined;
+    // Toujours la version PNG, même quand l'original est un SVG : le dépôt publie un
+    // PNG de chaque logo, et c'est le seul format que lisent tous les clients. iOS
+    // (`AsyncImage`) et Android ne décodent pas le SVG : servi tel quel, le logo
+    // retombait en silence sur l'initiale, et aucun logo ne s'affichait sur mobile.
     if (nom && base) {
-      return `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@${COMMIT_DASHBOARD}/${base}/${nom}.${base}`;
+      return `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@${COMMIT_DASHBOARD}/png/${nom}.png`;
     }
   }
   return null;

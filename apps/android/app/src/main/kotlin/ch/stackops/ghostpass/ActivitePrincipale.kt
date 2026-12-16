@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -91,6 +92,9 @@ class ActivitePrincipale : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Les barres système transparentes sur toutes les versions, comme Android 15 l'impose :
+        // le thème Compose pose ensuite la couleur de leurs icônes et la marge du contenu.
+        enableEdgeToEdge()
 
         // Le lien du lancement à froid. `onNewIntent` ne le donnera pas : il ne concerne
         // que les intentions reçues par une activité déjà vivante.

@@ -21,6 +21,15 @@ import { registerSsoRoutes } from "./routes/sso.js";
 import { registerVaultRoutes } from "./routes/vault.js";
 import { registerWebAuthnRoutes } from "./routes/webauthn.js";
 import { getAllowedOrigins } from "./services/webauthn.js";
+import { type Limites, lireLesLimites, lireLesRelaisDeConfiance } from "./services/reseau.js";
+
+/// La version servie par `/health` : posée dans l'image par la CI (`GHOSTPASS_VERSION`,
+/// l'étiquette `server-vX.Y.Z` sans son préfixe), `dev` hors image. `package.json` reste en
+/// 0.0.0 : le numéro est celui de l'étiquette, et une seule source vaut mieux que deux
+/// qu'il faudrait garder d'accord.
+export function versionDuServeur(valeur = process.env.GHOSTPASS_VERSION): string {
+  return valeur?.trim() || "dev";
+}
 
 /// Construit l'instance Fastify autour d'une base donnée.
 /// Séparé de `index.ts` pour permettre les tests via `app.inject()` sur une DB en mémoire.
@@ -73,7 +82,13 @@ export function serialiserLaRequete(req: {
 }
 
 export function buildApp(db: DB): FastifyInstance {
+  // Lus avant tout : une valeur illisible arrête la construction, donc le démarrage.
+  const relais = lireLesRelaisDeConfiance();
+  const limites = lireLesLimites();
   const app = Fastify({
+    // L'adresse du client, et non celle de nginx : voir services/reseau.ts. Sans cette
+    // ligne, le limiteur mettait toute une instance dans un seul seau.
+    trustProxy: relais.length > 0 ? relais : false,
     // `info` et non `warn` : à `warn`, Fastify ne journalise NI les requêtes
     // servies NI les 4xx. Le 2026-08-27, un bouton qui ne faisait rien était
     // indiagnosticable — le conteneur n'avait produit que ses quatre lignes de
@@ -119,8 +134,8 @@ export function buildApp(db: DB): FastifyInstance {
   // serveur qui va bien. Mesuré le 2026-09-25 — 130 requêtes de suite sur
   // /health (plafond 100) sans un seul 429.
   app.register(async (instance) => {
-    await instance.register(rateLimit, { max: 100, timeWindow: "1 minute" });
-    registerAllRoutes(instance, db);
+    await instance.register(rateLimit, { max: limites.global, timeWindow: "1 minute" });
+    registerAllRoutes(instance, db, limites);
   });
 
   // Valeur par défaut de la propriété attachée à la requête par le preHandler d'auth.
@@ -137,15 +152,16 @@ export function buildApp(db: DB): FastifyInstance {
 }
 
 /// Toutes les routes, dans le contexte où le limiteur est déjà posé.
-function registerAllRoutes(app: FastifyInstance, db: DB): void {
-  app.get("/health", async () => ({ status: "ok" }));
+function registerAllRoutes(app: FastifyInstance, db: DB, limites: Limites): void {
+  const version = versionDuServeur();
+  app.get("/health", async () => ({ status: "ok", version }));
 
   // WebAuthn Related Origin Requests : permet à des origines liées (ex. l'extension navigateur,
   // `chrome-extension://…`, non same-site avec le rpID) de faire des cérémonies WebAuthn contre ce
   // RP. Renseigner WEBAUTHN_EXTRA_ORIGINS pour les lister ici. https://w3c.github.io/webauthn/#sctn-related-origins
   app.get("/.well-known/webauthn", async () => ({ origins: getAllowedOrigins() }));
 
-  registerAuthRoutes(app, db);
+  registerAuthRoutes(app, db, limites);
   registerAccountRoutes(app, db);
   registerAuditRoutes(app, db);
   registerSsoRoutes(app, db);

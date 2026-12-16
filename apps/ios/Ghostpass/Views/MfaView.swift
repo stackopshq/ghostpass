@@ -99,7 +99,7 @@ struct MfaView: View {
             Button("Configurer") {
                 Task { configuration = await store.preparerLeSecondFacteur(motDePasse: motDePasse) }
             }
-            .buttonStyle(PrimaryButtonStyle(enabled: !motDePasse.isEmpty && !store.isBusy))
+            .actionPrincipale(actif: !motDePasse.isEmpty && !store.isBusy)
             .disabled(motDePasse.isEmpty || store.isBusy)
             .accessibilityIdentifier("button.mfaSetup")
 
@@ -125,7 +125,7 @@ struct MfaView: View {
                         Clipboard.copy(c.secret)
                         copie = true
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .actionSecondaire()
                 }
                 .padding(14)
             }
@@ -150,7 +150,7 @@ struct MfaView: View {
                     }
                 }
             }
-            .buttonStyle(PrimaryButtonStyle(enabled: code.count == 6 && !store.isBusy))
+            .actionPrincipale(actif: code.count == 6 && !store.isBusy)
             .disabled(code.count != 6 || store.isBusy)
             .accessibilityIdentifier("button.mfaActivate")
 
@@ -220,7 +220,7 @@ struct MfaView: View {
                     }
                 }
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .actionSecondaire()
             .disabled(motDePasse.isEmpty || code.count != 6 || store.isBusy)
             .accessibilityIdentifier("button.mfaDisable")
 

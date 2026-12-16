@@ -11,6 +11,7 @@ import android.view.autofill.AutofillValue
 import android.service.autofill.Dataset
 import android.widget.RemoteViews
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -109,6 +110,9 @@ class ActiviteDeRemplissage : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Les barres système transparentes sur toutes les versions, comme Android 15 l'impose :
+        // le thème Compose pose ensuite la couleur de leurs icônes et la marge du contenu.
+        enableEdgeToEdge()
 
         // Le même voile qu'`ActivitePrincipale` : cet écran affiche des noms de sites et des
         // identifiants, et la vignette du sélecteur d'applications les garderait en clair.

@@ -131,7 +131,7 @@ struct CollectionAccessView: View {
             } label: {
                 Text("Accorder à un membre").frame(maxWidth: .infinity)
             }
-            .buttonStyle(SecondaryButtonStyle())
+            .actionSecondaire()
             .padding(14)
             .accessibilityIdentifier("button.grantAccess")
         }

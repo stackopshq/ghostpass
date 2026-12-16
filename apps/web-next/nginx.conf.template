@@ -26,6 +26,11 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
+        # AJOUTER à l'en-tête reçu, jamais le remplacer : le terminateur TLS de
+        # devant y a mis l'adresse du client, et l'API la retrouve en remontant la
+        # chaîne jusqu'au premier pair qui n'est pas un relais de confiance
+        # (GHOSTPASS_TRUSTED_PROXIES, apps/server/src/services/reseau.ts). Sans
+        # elle, le limiteur comptait tous les clients comme un seul : nginx.
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
         # Un coffre-fort ne doit jamais servir une réponse d'API mise en cache.

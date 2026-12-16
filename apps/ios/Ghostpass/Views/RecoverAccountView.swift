@@ -79,7 +79,7 @@ struct RecoverAccountView: View {
                         }
                     }
                 }
-                .buttonStyle(PrimaryButtonStyle(enabled: pretARepondre))
+                .actionPrincipale(actif: pretARepondre)
                 .disabled(!pretARepondre)
                 .accessibilityIdentifier("button.submitRecovery")
             }

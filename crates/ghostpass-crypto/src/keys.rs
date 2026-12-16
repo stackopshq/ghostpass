@@ -24,8 +24,69 @@ pub struct AccountKeys {
     pub user_key: Zeroizing<[u8; 32]>,
     /// Clé privée de partage.
     pub secret_key: SecretKey,
-    /// Clé publique de partage.
+    /// Clé publique de partage (sa moitié X25519 si la clé est hybride).
     pub public_key: PublicKey,
+    /// Graine ML-KEM-768 d'une clé de partage hybride ; `None` pour une clé classique.
+    /// Voir la box v2 de [`crate::sharing`].
+    pub mlkem_seed: Option<Zeroizing<[u8; sharing::MLKEM_SEED_LEN]>>,
+}
+
+impl AccountKeys {
+    /// La clé publique à publier : 32 octets, ou le format hybride.
+    pub fn public_key_bytes(&self) -> Vec<u8> {
+        sharing::encode_public_key(&self.public_key, self.mlkem_seed.as_deref())
+    }
+
+    /// Vrai si la clé de partage est hybride (X25519 + ML-KEM-768).
+    pub fn is_hybrid(&self) -> bool {
+        self.mlkem_seed.is_some()
+    }
+
+    /// La clé de partage de ce compte, vue comme destinataire (pour se sceller à soi-même).
+    pub fn own_recipient(&self) -> Result<sharing::RecipientKey> {
+        sharing::RecipientKey::parse(&self.public_key_bytes())
+    }
+}
+
+/// Une clé de partage passée à l'hybride : à envoyer au serveur, qui remplace les deux.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HybridUpgrade {
+    /// Nouvelle clé privée (X25519 inchangée ‖ graine ML-KEM), chiffrée par l'USK.
+    pub encrypted_private_key: EncString,
+    /// Nouvelle clé publique hybride, base64.
+    pub public_key: String,
+}
+
+/// Passe la clé de partage à l'hybride **en gardant sa moitié X25519** : les boxes déjà
+/// reçues (Org Keys, accès d'urgence) s'ouvrent toujours. Sans effet si elle l'est déjà.
+pub fn upgrade_to_hybrid(keys: &mut AccountKeys) -> Result<HybridUpgrade> {
+    if keys.mlkem_seed.is_none() {
+        keys.mlkem_seed = Some(sharing::generate_mlkem_seed());
+    }
+    let clair = sharing::encode_secret_key(&keys.secret_key, keys.mlkem_seed.as_deref());
+    Ok(HybridUpgrade {
+        encrypted_private_key: symmetric::encrypt(&keys.user_key, &clair)?,
+        public_key: STANDARD.encode(keys.public_key_bytes()),
+    })
+}
+
+/// Une clé privée de partage ouverte : la clé X25519, sa publique, et la graine ML-KEM
+/// d'une clé hybride.
+type OpenedPrivateKey = (
+    SecretKey,
+    PublicKey,
+    Option<Zeroizing<[u8; sharing::MLKEM_SEED_LEN]>>,
+);
+
+/// La clé privée de partage, déchiffrée par l'USK : classique ou hybride.
+fn open_private_key(
+    user_key: &[u8; 32],
+    encrypted_private_key: &EncString,
+) -> Result<OpenedPrivateKey> {
+    let clair = Zeroizing::new(symmetric::decrypt(user_key, encrypted_private_key)?);
+    let (secret_key, seed) = sharing::decode_secret_key(&clair)?;
+    let public_key = secret_key.public_key();
+    Ok((secret_key, public_key, seed))
 }
 
 /// Données chiffrées produites à l'inscription, destinées au serveur.
@@ -71,6 +132,7 @@ pub fn register(
         user_key,
         secret_key: keypair.secret,
         public_key: keypair.public,
+        mlkem_seed: None,
     };
     Ok((keys, blob))
 }
@@ -90,18 +152,13 @@ pub fn unlock(
         &encryption_key,
         encrypted_user_key,
     )?)?);
-    let secret_bytes = Zeroizing::new(to_array_32(symmetric::decrypt(
-        &user_key,
-        encrypted_private_key,
-    )?)?);
-
-    let secret_key = SecretKey::from(*secret_bytes);
-    let public_key = secret_key.public_key();
+    let (secret_key, public_key, mlkem_seed) = open_private_key(&user_key, encrypted_private_key)?;
 
     Ok(AccountKeys {
         user_key,
         secret_key,
         public_key,
+        mlkem_seed,
     })
 }
 
@@ -150,16 +207,12 @@ pub fn unlock_with_passkey(
         prf_secret,
         prf_wrapped_user_key,
     )?)?);
-    let secret_bytes = Zeroizing::new(to_array_32(symmetric::decrypt(
-        &user_key,
-        encrypted_private_key,
-    )?)?);
-    let secret_key = SecretKey::from(*secret_bytes);
-    let public_key = secret_key.public_key();
+    let (secret_key, public_key, mlkem_seed) = open_private_key(&user_key, encrypted_private_key)?;
     Ok(AccountKeys {
         user_key,
         secret_key,
         public_key,
+        mlkem_seed,
     })
 }
 
@@ -226,12 +279,7 @@ pub fn recover(
         &rec_enc_key,
         encrypted_user_key_recovery,
     )?)?);
-    let secret_bytes = Zeroizing::new(to_array_32(symmetric::decrypt(
-        &user_key,
-        encrypted_private_key,
-    )?)?);
-    let secret_key = SecretKey::from(*secret_bytes);
-    let public_key = secret_key.public_key();
+    let (secret_key, public_key, mlkem_seed) = open_private_key(&user_key, encrypted_private_key)?;
 
     let new_master_key = Zeroizing::new(kdf::derive_master_key(new_password, email, params)?);
     let new_enc_key = Zeroizing::new(kdf::derive_encryption_key(&new_master_key));
@@ -249,6 +297,7 @@ pub fn recover(
         user_key,
         secret_key,
         public_key,
+        mlkem_seed,
     };
     Ok((keys, reset))
 }

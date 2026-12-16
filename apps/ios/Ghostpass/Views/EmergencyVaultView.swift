@@ -103,7 +103,7 @@ struct EmergencyVaultView: View {
                 "Choisir un nouveau mot de passe maître rendra le coffre inaccessible à son propriétaire actuel. À ne faire que s'il ne peut plus s'en servir lui-même."
         ) {
             Button("Reprendre le compte") { repriseDemandee = true }
-                .buttonStyle(SecondaryButtonStyle())
+                .actionSecondaire()
                 .padding(14)
                 .accessibilityIdentifier("button.takeover")
         }

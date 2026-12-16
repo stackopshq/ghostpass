@@ -9,7 +9,6 @@
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use crypto_box::PublicKey;
 use ghostpass_crypto::{
     keys, org, sharing, symmetric, vault, EncString, EncryptedItem, KdfParams, VaultItem,
 };
@@ -28,13 +27,11 @@ fn decode_key_32(b64: &str) -> Result<[u8; 32], JsError> {
         .map_err(|_| JsError::new("clé de 32 octets invalide"))
 }
 
-/// Reconstruit une clé publique de partage X25519 depuis sa représentation base64.
-fn decode_public_key(b64: &str) -> Result<PublicKey, JsError> {
+/// Reconstruit une clé publique de partage depuis sa représentation base64 : classique
+/// (X25519, 32 octets) ou hybride (X25519 + ML-KEM-768).
+fn decode_public_key(b64: &str) -> Result<sharing::RecipientKey, JsError> {
     let bytes = STANDARD.decode(b64).map_err(js_err)?;
-    let arr: [u8; 32] = bytes
-        .try_into()
-        .map_err(|_| JsError::new("clé publique invalide"))?;
-    Ok(PublicKey::from(arr))
+    sharing::RecipientKey::parse(&bytes).map_err(|_| JsError::new("clé publique invalide"))
 }
 
 /// Compte déverrouillé : détient les clés en mémoire WASM (jamais exposées en clair au JS).
@@ -174,7 +171,21 @@ impl Account {
     /// Clé publique de partage (base64), à publier côté serveur pour recevoir des secrets partagés.
     #[wasm_bindgen(getter)]
     pub fn public_key(&self) -> String {
-        STANDARD.encode(self.keys.public_key.as_bytes())
+        STANDARD.encode(self.keys.public_key_bytes())
+    }
+
+    /// Vrai si la clé de partage est hybride (X25519 + ML-KEM-768).
+    #[wasm_bindgen(getter)]
+    pub fn is_hybrid(&self) -> bool {
+        self.keys.is_hybrid()
+    }
+
+    /// Passe la clé de partage à l'hybride en gardant sa moitié X25519 (les Org Keys et accès
+    /// d'urgence déjà reçus s'ouvrent toujours). Renvoie le JSON
+    /// `{ encrypted_private_key, public_key }` à envoyer au serveur.
+    pub fn upgrade_to_hybrid(&mut self) -> Result<String, JsError> {
+        let upgrade = keys::upgrade_to_hybrid(&mut self.keys).map_err(js_err)?;
+        serde_json::to_string(&upgrade).map_err(js_err)
     }
 
     /// Chiffre un item de coffre (JSON `VaultItem`) avec l'USK. Renvoie un JSON `EncryptedItem`.
@@ -311,8 +322,8 @@ impl Account {
     /// Crée une organisation : génère une Org Key et la scelle (authentifiée) pour soi-même.
     pub fn create_org(&self) -> Result<OrgCreation, JsError> {
         let org_key = org::generate_org_key();
-        let sealed = sharing::box_seal(&self.keys.secret_key, &self.keys.public_key, &org_key)
-            .map_err(js_err)?;
+        let soi = self.keys.own_recipient().map_err(js_err)?;
+        let sealed = sharing::box_seal_to(&self.keys.secret_key, &soi, &org_key).map_err(js_err)?;
         Ok(OrgCreation {
             org: Some(Org {
                 org_key: Zeroizing::new(org_key),
@@ -325,8 +336,16 @@ impl Account {
     pub fn open_org(&self, admin_public_key: &str, sealed: &str) -> Result<Org, JsError> {
         let admin_public = decode_public_key(admin_public_key)?;
         let sealed_bytes = STANDARD.decode(sealed).map_err(js_err)?;
-        let org_key = org::open_org_key(&self.keys.secret_key, &admin_public, &sealed_bytes)
-            .map_err(js_err)?;
+        let opened = sharing::box_open_from(
+            &self.keys.secret_key,
+            self.keys.mlkem_seed.as_deref(),
+            admin_public.x25519(),
+            &sealed_bytes,
+        )
+        .map_err(js_err)?;
+        let org_key: [u8; 32] = opened
+            .try_into()
+            .map_err(|_| JsError::new("Org Key invalide"))?;
         Ok(Org {
             org_key: Zeroizing::new(org_key),
         })
@@ -339,9 +358,12 @@ impl Account {
         member_public_key: &str,
     ) -> Result<String, JsError> {
         let member_public = decode_public_key(member_public_key)?;
-        let sealed =
-            org::seal_org_key_for_member(&self.keys.secret_key, &member_public, &org.org_key)
-                .map_err(js_err)?;
+        let sealed = sharing::box_seal_to(
+            &self.keys.secret_key,
+            &member_public,
+            org.org_key.as_slice(),
+        )
+        .map_err(js_err)?;
         Ok(STANDARD.encode(sealed))
     }
 
@@ -350,7 +372,7 @@ impl Account {
     /// Le blob (base64) est stocké côté serveur et n'est ouvrable qu'avec la clé privée du contact.
     pub fn seal_user_key_for(&self, contact_public_key: &str) -> Result<String, JsError> {
         let contact_public = decode_public_key(contact_public_key)?;
-        let sealed = sharing::box_seal(
+        let sealed = sharing::box_seal_to(
             &self.keys.secret_key,
             &contact_public,
             self.keys.user_key.as_slice(),
@@ -368,8 +390,13 @@ impl Account {
     ) -> Result<EmergencyVault, JsError> {
         let grantor_public = decode_public_key(grantor_public_key)?;
         let sealed_bytes = STANDARD.decode(sealed).map_err(js_err)?;
-        let opened = sharing::box_open(&self.keys.secret_key, &grantor_public, &sealed_bytes)
-            .map_err(js_err)?;
+        let opened = sharing::box_open_from(
+            &self.keys.secret_key,
+            self.keys.mlkem_seed.as_deref(),
+            grantor_public.x25519(),
+            &sealed_bytes,
+        )
+        .map_err(js_err)?;
         let arr: [u8; 32] = opened
             .try_into()
             .map_err(|_| JsError::new("USK d'urgence invalide"))?;

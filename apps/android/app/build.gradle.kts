@@ -46,16 +46,15 @@ android {
         // une libc plus ancienne que celle qu'on déclare accepter.
         minSdk = 24
         targetSdk = 36
-        // **Les mêmes numéros que l'envoi iOS.** `MARKETING_VERSION` y vaut 1.0 et
-        // `CURRENT_PROJECT_VERSION` 1 : les deux plateformes sortent la même application au
-        // même numéro, ce qui est le seul moyen qu'un rapport de bogue désigne quelque
-        // chose. Le `0.1` d'avant datait d'un portage qui n'avait rien à publier.
+        // **Le même numéro affiché que l'envoi iOS** (`MARKETING_VERSION`, 1.1.0) : les deux
+        // plateformes sortent la même application au même numéro, ce qui est le seul moyen
+        // qu'un rapport de bogue désigne quelque chose. Le `0.1` d'avant datait d'un portage qui n'avait rien à publier.
         //
         // `versionCode` doit monter à **chaque** dépôt sur la Play Console : elle refuse
         // deux fois le même, et c'est lui qui ordonne les mises à jour — pas `versionName`,
         // qui n'est qu'un texte affiché.
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Les témoins qu'un script pilote sont exclus de l'exécution ordinaire : lancés
         // d'affilée, ils seraient rouges pour une raison qui n'est pas le produit. Voir

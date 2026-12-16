@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  L'export de l'application Mac, hors App Store.
+
+  `destination` à `export` n'est pas cosmétique : sans elle, `xcodebuild -exportArchive`
+  essaie de **téléverser** l'archive au lieu de la déposer sur le disque. GhostCal a
+  trébuché dessus ; voir ghostcal-macos, docs/macos.md.
+
+  Signature manuelle et profil nommé : la signature automatique choisit un profil géré
+  dans le nuage, qui ne contient pas le certificat Developer ID de cette machine — l'export
+  échoue alors sur un message qui ne désigne pas sa cause.
+-->
+<plist version="1.0">
+<dict>
+  <key>method</key>
+  <string>developer-id</string>
+  <key>destination</key>
+  <string>export</string>
+  <key>teamID</key>
+  <string>9WHCJ5W7S6</string>
+  <key>signingStyle</key>
+  <string>manual</string>
+  <key>signingCertificate</key>
+  <string>Developer ID Application</string>
+  <key>provisioningProfiles</key>
+  <dict>
+    <key>ch.stackops.ghostpass</key>
+    <string>GhostPass Mac Developer ID</string>
+    <key>ch.stackops.ghostpass.autofill</key>
+    <string>GhostPass AutoFill Mac Developer ID</string>
+  </dict>
+</dict>
+</plist>

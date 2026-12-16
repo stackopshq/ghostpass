@@ -327,6 +327,56 @@ ios:
       - apps/ios/TestResults/
     expire_in: 7 days
 
+# L'application Mac (`apps/ios/Mac`, cible GhostpassMac) : elle partage le modèle, les
+# services et le thème de l'iPhone, donc un changement fait pour l'iPhone peut la casser
+# sans toucher une ligne de `Mac/`. On la compile à chaque MR qui touche `apps/ios`.
+#
+# **Sans signature, et c'est voulu.** La version livrée est signée Developer ID et
+# notariée par `tools/macos/livrer.sh`, sur le poste qui détient le certificat
+# (docs/macos.md) ; ici on ne vérifie que la compilation.
+macos:
+  stage: verifier
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $MACOS_RUNNER != "true"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - apps/ios/**/*
+        - tools/ios/**/*
+        - tools/macos/**/*
+        - .gitlab-ci.yml
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - when: on_success
+  tags: [macos]
+  resource_group: ios-runner-macos
+  needs: [crypto]
+  variables:
+    GHOSTSUITE: $CI_PROJECT_DIR/ghostsuite
+  script:
+    - |
+      for outil in git xcodebuild xcrun xcodegen cargo; do
+        command -v "$outil" >/dev/null || { echo "$outil introuvable sur ce runner"; exit 1; }
+      done
+    - xcodebuild -version | sed -n 1p
+    - >-
+      git clone --depth 1
+      "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/stackopsplatform/products/ghostsuite/ghostsuite.git"
+      "$GHOSTSUITE"
+    - >-
+      "$(xcrun --find swift-format)" lint --strict -r
+      --configuration apps/ios/.swift-format
+      apps/ios/Mac apps/ios/MacAutoFill
+    # Le script ajoute lui-même les cibles Rust, Mac comprises (tranche macOS du XCFramework).
+    - ./tools/ios/build-xcframework.sh
+    - (cd apps/ios && xcodegen generate)
+    - >-
+      xcodebuild -project apps/ios/Ghostpass.xcodeproj -scheme GhostpassMac
+      -configuration Debug -destination "generic/platform=macOS"
+      CODE_SIGNING_ALLOWED=NO build -quiet
+
 # L'application Android, construite de bout en bout : le cœur Rust pour trois ABI, les
 # tests de contrat sur la JVM, un APK et un AAB de diffusion, et le contrôle d'autonomie
 # sur le paquet construit. Jusqu'ici rien ne compilait Android en CI : une régression ne
@@ -504,6 +554,11 @@ images:
     # Sept caractères, comme les balises déjà publiées depuis Gitea : un
     # épinglage `sha-…` existant doit continuer de désigner la même forme.
     - SHORT="${CI_COMMIT_SHA:0:7}"
+    # Ce que `/health` annonce : `v0.2.1` pour `server-v0.2.1`, `sha-<court>` sur
+    # `main`. Le 2026-12-07, GhostCal v0.2.1 se disait 0.1.0 sur ce point de
+    # contrôle : un numéro écrit à la main ment dès la version suivante.
+    - VERSION="${CI_COMMIT_TAG:+${CI_COMMIT_TAG#server-}}"
+    - VERSION="${VERSION:-sha-$SHORT}"
     # Les deux constructions EN SÉQUENCE : menées en parallèle elles se
     # corrompent le cache. Contexte = racine du dépôt, les deux Containerfile
     # y puisent (`crates/` pour le WASM de l'interface).
@@ -511,6 +566,7 @@ images:
       buildah build
       --label org.opencontainers.image.source=https://github.com/stackopshq/ghostpass
       --label org.opencontainers.image.revision="$CI_COMMIT_SHA"
+      --build-arg GHOSTPASS_VERSION="$VERSION"
       -f apps/server/Containerfile -t "ghostpass:sha-$SHORT" .
     - >-
       buildah build
@@ -534,6 +590,13 @@ images:
       }
       if [ -n "${CI_COMMIT_TAG:-}" ]; then
         balises="sha-$SHORT ${CI_COMMIT_TAG#server-}"
+        # `release` suit la dernière version stable (server-vX.Y.Z, sans suffixe) :
+        # c'est l'étiquette que `podman auto-update` surveille en production
+        # (ghostsuite-ops). Une préversion n'y touche pas.
+        case "${CI_COMMIT_TAG#server-}" in
+          v[0-9]*.[0-9]*.[0-9]*-*) ;;
+          v[0-9]*.[0-9]*.[0-9]*) balises="$balises release" ;;
+        esac
       else
         balises="sha-$SHORT main"
       fi
@@ -611,6 +674,91 @@ publier-wasm:
       fi
       echo "version à publier (lue dans le crate) : ${version}"
       npm publish --loglevel=error
+
+# ─── Publication iPhone (repris de GhostCal) ───
+#
+# Trois jobs manuels sur le Mac : l'envoi sur TestFlight, les captures des fiches, et la
+# soumission à la revue de l'App Store. Les variables d'équipe (DEVELOPMENT_TEAM,
+# ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_B64) sont celles du groupe stackopsplatform.
+.mac-publication:
+  stage: publier
+  tags: [macos]
+  resource_group: ios-runner-macos
+  needs: []
+  interruptible: false
+  variables:
+    GHOSTSUITE: $CI_PROJECT_DIR/ghostsuite
+  before_script:
+    - export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+    - |
+      for outil in git xcodebuild xcrun xcodegen cargo rustup python3 node npm; do
+        command -v "$outil" >/dev/null || { echo "$outil introuvable sur ce runner"; exit 1; }
+      done
+    - xcodebuild -version | sed -n 1p
+    - git clone --depth 1 --quiet "https://gitlab-ci-token:${CI_JOB_TOKEN}@gitlab.com/stackopsplatform/products/ghostsuite/ghostsuite.git" "$GHOSTSUITE"
+    - rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+
+# L'archive, l'envoi, puis le traitement d'Apple avant la mise en test.
+ios-testflight:
+  extends: .mac-publication
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+    - when: never
+  timeout: 90m
+  script:
+    - ./tools/ios/release-ios.sh
+  artifacts:
+    when: always
+    paths:
+      - apps/ios/Release/archive.log
+      - apps/ios/Release/export.log
+    expire_in: 30 days
+
+# Les captures seules, pour les regarder avant de soumettre : depuis une MR ou main.
+ios-captures:
+  extends: .mac-publication
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+    - when: never
+  timeout: 60m
+  script:
+    - (cd apps/server && npm ci)
+    - ./tools/ios/captures-stores.sh
+  artifacts:
+    when: always
+    paths:
+      - apps/ios/Vitrine
+    expire_in: 30 days
+
+# Nouvelles captures, nouveautés, dernier build de la version de project.yml (ou BUILD=…),
+# puis la revue. RETIRER=oui retire d'abord une version déjà en attente.
+ios-soumission:
+  extends: .mac-publication
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
+    - when: never
+  timeout: 75m
+  script:
+    - (cd apps/server && npm ci)
+    - ./tools/ios/captures-stores.sh
+    - . tools/ios/asc-key.sh && CAPTURES="$CI_PROJECT_DIR/apps/ios/Vitrine" python3 tools/ios/soumission.py "${BUILD:-}"
+  artifacts:
+    when: always
+    paths:
+      - apps/ios/Vitrine
+    expire_in: 30 days
 
 # Crée la page Release sur GitHub pour chaque étiquette `server-v*`.
 #

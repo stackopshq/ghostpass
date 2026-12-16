@@ -100,8 +100,15 @@ struct SiteIcon: View {
                         image.resizable().scaledToFit().padding(taille * 0.18)
                     // Une icône absente ou un serveur qui refuse ne doit rien changer à la
                     // lisibilité de la liste : on retombe sur l'initiale, sans un mot.
+                    //
+                    // Avec **son propre fond** : celui de la pastille est blanc dès qu'une
+                    // icône est attendue, et l'initiale, blanche elle aussi, y disparaissait.
+                    // Pendant le chargement, ou pour un site sans icône, la liste montrait
+                    // un carré blanc vide.
                     default:
                         monogramme
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Favicon.couleur(pour: nom))
                     }
                 }
             } else {
@@ -110,6 +117,7 @@ struct SiteIcon: View {
         }
         .frame(width: taille, height: taille)
         .background(fond, in: RoundedRectangle(cornerRadius: taille * 0.26))
+        .clipShape(RoundedRectangle(cornerRadius: taille * 0.26))
         .overlay(
             RoundedRectangle(cornerRadius: taille * 0.26)
                 .strokeBorder(Color.gpBorder, lineWidth: 1)

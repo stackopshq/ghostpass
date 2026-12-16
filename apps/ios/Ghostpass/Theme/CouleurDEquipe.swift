@@ -74,7 +74,7 @@ enum CouleurDEquipe {
     /// terne ailleurs, ce qui vaut mieux qu'une valeur que l'autre client ne saurait lire.
     static func hex(de couleur: Color) -> String {
         let composantes =
-            UIColor(couleur).cgColor.converted(
+            CouleurNative(couleur).cgColor.converted(
                 to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?
             .components ?? [0, 0, 0, 1]
         let canal = { (index: Int) -> Int in
